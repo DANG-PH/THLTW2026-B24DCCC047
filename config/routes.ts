@@ -31,34 +31,16 @@
 		hideInMenu: true,
 	},
 	{
-		path: '/random-user',
-		name: 'RandomUser',
-		component: './RandomUser',
-		icon: 'ArrowsAltOutlined',
-	},
-	{
-		path: '/todo-list',
-		name: 'TodoList',
-		icon: 'OrderedListOutlined',
-		component: './TodoList',
-	},
-	{
 		path: '/BT1',
 		name: 'BT1',
 		icon: 'OrderedListOutlined',
 		component: './BT1',
 	},
 	{
-		path: '/BT2-quanlisanpham',
-		name: 'BT2-quanlisanpham',
+		path: '/BT2',
+		name: 'BT2',
 		icon: 'OrderedListOutlined',
-		component: './BT2/QuanLiSanPham/index',
-	},
-	{
-		path: '/BT2-quanlidonhang',
-		name: 'BT2-quanlidonhang',
-		icon: 'OrderedListOutlined',
-		component: './BT2/QuanLiDonHang/index',
+		component: './BT2',
 	},
 
 	// DANH MUC HE THONG
