@@ -191,10 +191,12 @@ const BT2 = () => {
     () => [
       {
         title: "Tên môn",
+        align: "center",
         dataIndex: "ten",
       },
       {
         title: "Hành động",
+        align: "center",
         render: (_: unknown, record: Mon) => (
           <Space>
             <a
@@ -223,24 +225,29 @@ const BT2 = () => {
     () => [
       {
         title: "Môn",
+        align: "center",
         render: (_: unknown, record: Lich) =>
           data.mon.find((m) => m.id === record.monId)?.ten,
       },
       {
         title: "Thời gian",
+        align: "center",
         render: (_: unknown, record: Lich) =>
           dayjs(record.time).format("DD/MM/YYYY HH:mm"),
       },
       {
         title: "Số giờ",
+        align: "center",
         dataIndex: "soGio",
       },
       {
         title: "Nội dung",
+        align: "center",
         dataIndex: "noiDung",
       },
       {
         title: "Hành động",
+        align: "center",
         render: (_: unknown, record: Lich) => (
           <Space>
             <a
@@ -368,6 +375,7 @@ const BT2 = () => {
               columns={[
                 {
                   title: "Môn",
+                  align: "center",
                   render: (_, r: any) =>
                     r.monId
                       ? data.mon.find((m) => m.id === r.monId)?.ten
@@ -375,6 +383,7 @@ const BT2 = () => {
                 },
                 {
                   title: "Tiến độ",
+                  align: "center",
                   render: (_, r: any) => (
                     <Space direction="vertical" style={{ width: 200 }}>
                       <Progress percent={r.percent} />
