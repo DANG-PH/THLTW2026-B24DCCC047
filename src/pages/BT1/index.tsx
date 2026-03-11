@@ -1,115 +1,101 @@
 import { useState } from "react";
-import { Card, Button, InputNumber, Typography, Space } from "antd";
+import { Button, Card, Space, Table, Tag, Typography } from "antd";
 
-const { Text } = Typography;
+const { Title } = Typography;
 
-const MAX_ATTEMPTS = 10;
-const MIN = 1;
-const MAX = 100;
+type Choice = "Kéo" | "Búa" | "Bao";
+type Result = "Thắng" | "Thua" | "Hòa";
 
-const generateRandomNumber = (): number => {
-  return Math.floor(Math.random() * (MAX - MIN + 1)) + MIN;
-};
+interface GameHistory {
+  key: number;
+  player: Choice;
+  computer: Choice;
+  result: Result;
+}
 
-const BT1 = () => {
-  const [target, setTarget] = useState<number>(generateRandomNumber());
-  const [duDoan, setDuDoan] = useState<number | null>(null);
-  const [message, setMessage] = useState<string>("");
-  const [attempts, setAttempts] = useState<number>(0);
-  const [ketThucGame, setKetThucGame] = useState<boolean>(false);
+const choices: Choice[] = ["Kéo", "Búa", "Bao"];
 
-  const handleduDoan = () => {
-    if (ketThucGame || duDoan === null) return;
+function randomChoice(): Choice {
+  return choices[Math.floor(Math.random() * choices.length)];
+}
 
-    if (duDoan < MIN || duDoan > MAX) {
-      setMessage(`Vui lòng nhập số từ ${MIN} đến ${MAX}`);
-      return;
-    }
+function checkResult(player: Choice, computer: Choice): Result {
+  if (player === computer) return "Hòa";
 
-    const newAttempts = attempts + 1;
-    setAttempts(newAttempts);
+  if (
+    (player === "Kéo" && computer === "Bao") ||
+    (player === "Bao" && computer === "Búa") ||
+    (player === "Búa" && computer === "Kéo")
+  ) {
+    return "Thắng";
+  }
 
-    if (duDoan < target) {
-      setMessage("Bạn đoán quá thấp");
-    } else if (duDoan > target) {
-      setMessage("Bạn đoán quá cao");
-    } else {
-      setMessage("Chúc mừng, bạn đã đoán đúng");
-      setKetThucGame(true);
-      return;
-    }
+  return "Thua";
+}
 
-    if (newAttempts >= MAX_ATTEMPTS) {
-      setMessage(`Bạn đã hết lượt, số đúng là ${target}`);
-      setKetThucGame(true);
-    }
+export default function IndexPage() {
+  const [history, setHistory] = useState<GameHistory[]>([]);
+  const [round, setRound] = useState(1);
 
-    setDuDoan(null);
+  const play = (playerChoice: Choice) => {
+    const computer = randomChoice();
+    const result = checkResult(playerChoice, computer);
+
+    const newRound: GameHistory = {
+      key: round,
+      player: playerChoice,
+      computer,
+      result,
+    };
+
+    setHistory((prev) => [newRound, ...prev]);
+    setRound((r) => r + 1);
   };
 
-  const handleReset = () => {
-    setTarget(generateRandomNumber());
-    setDuDoan(null);
-    setMessage("");
-    setAttempts(0);
-    setKetThucGame(false);
-  };
+  const columns = [
+    { title: "Ván", dataIndex: "key" },
+    { title: "Người chơi", dataIndex: "player" },
+    { title: "Máy", dataIndex: "computer" },
+    {
+      title: "Kết quả",
+      dataIndex: "result",
+      render: (r: Result) => {
+        if (r === "Thắng") return <Tag color="green">Thắng</Tag>;
+        if (r === "Thua") return <Tag color="red">Thua</Tag>;
+        return <Tag color="gold">Hòa</Tag>;
+      },
+    },
+  ];
 
   return (
-    <div
-      style={{
-        display: "flex",
-        justifyContent: "center",
-        marginTop: 80,
-      }}
-    >
-      <Card
-        title="Trò Chơi Đoán Số"
-        style={{ width: 400 }}
-      >
-        <Space direction="vertical" size="large" style={{ width: "100%" }}>
-          <Text>
-            Đoán một số từ <b>{MIN}</b> đến <b>{MAX}</b>
-          </Text>
+    <div style={{ padding: 40 }}>
+      <Card>
+        <Title level={2}>Bài tập 1: Oẳn Tù Tì</Title>
 
-          <Text>
-            Lượt còn lại: <b>{MAX_ATTEMPTS - attempts}</b>
-          </Text>
-
-          <InputNumber
-            min={MIN}
-            max={MAX}
-            value={duDoan}
-            disabled={ketThucGame}
-            onChange={(value) => setDuDoan(value)}
-            style={{ width: "100%" }}
-            placeholder="Nhập số..."
-          />
-
-          <Button
-            type="primary"
-            block
-            onClick={handleduDoan}
-            disabled={ketThucGame}
-          >
-            Đoán
+        <Space style={{ marginBottom: 20 }}>
+          <Button type="primary" onClick={() => play("Kéo")}>
+            Kéo
           </Button>
 
-          {message && (
-            <Text strong>
-              {message}
-            </Text>
-          )}
+          <Button type="primary" onClick={() => play("Búa")}>
+            Búa
+          </Button>
 
-          {ketThucGame && (
-            <Button block onClick={handleReset}>
-              Chơi lại
-            </Button>
-          )}
+          <Button type="primary" onClick={() => play("Bao")}>
+            Bao
+          </Button>
+
+          <Button danger onClick={() => setHistory([])}>
+            Reset lịch sử
+          </Button>
         </Space>
+
+        <Table
+          dataSource={history}
+          columns={columns}
+          pagination={{ pageSize: 5 }}
+        />
       </Card>
     </div>
   );
-};
-
-export default BT1;
+}
