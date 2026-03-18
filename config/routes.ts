@@ -36,13 +36,7 @@
 		icon: 'OrderedListOutlined',
 		component: './BT1',
 	},
-	{
-		path: '/BT2',
-		name: 'BT2',
-		icon: 'OrderedListOutlined',
-		component: './BT2',
-	},
-
+	
 	// DANH MUC HE THONG
 	// {
 	// 	name: 'DanhMuc',
