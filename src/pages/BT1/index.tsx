@@ -1,53 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Layout,
-  Menu,
-  Table,
-  Button,
-  Modal,
-  Form,
-  Input,
-  Select,
-  DatePicker,
-  TimePicker,
-  Tag,
-  Rate,
-  Card,
-  Row,
-  Col,
-  Statistic,
-  Badge,
-  Avatar,
-  Drawer,
-  Space,
-  Popconfirm,
-  message,
-  Typography,
-  Progress,
-  Descriptions,
-  Empty,
-  InputNumber,
-  Alert,
-} from 'antd';
-import {
-  UserOutlined,
-  CalendarOutlined,
-  BarChartOutlined,
-  StarOutlined,
-  PlusOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  CheckOutlined,
-  CloseOutlined,
-  ClockCircleOutlined,
-  DollarOutlined,
-  TeamOutlined,
-  ShopOutlined,
-  MessageOutlined,
-  FileTextOutlined,
-  ScheduleOutlined,
-
-} from '@ant-design/icons';
+import {Layout,Menu,Table,Button,Modal,Form,Input,Select,DatePicker,TimePicker,Tag,Rate,Card,Row,Col,Statistic,Badge,Avatar,Drawer,Space,Popconfirm,message,Typography,Progress,Descriptions,Empty,InputNumber,Alert,} from 'antd';
+import {UserOutlined,CalendarOutlined,BarChartOutlined,StarOutlined,PlusOutlined,EditOutlined,DeleteOutlined,CheckOutlined,CloseOutlined,ClockCircleOutlined,DollarOutlined,TeamOutlined,ShopOutlined,MessageOutlined,FileTextOutlined,ScheduleOutlined,} from '@ant-design/icons';
 import moment, { Moment } from 'moment';
 import 'moment/locale/vi';
 
@@ -57,7 +10,6 @@ const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 const { Option } = Select;
 
-// ==================== TYPES ====================
 type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 type DayOfWeek = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -120,7 +72,6 @@ interface Review {
   repliedAt?: string;
 }
 
-// ==================== CONSTANTS ====================
 const TODAY    = moment().format('YYYY-MM-DD');
 const YESTERDAY = moment().subtract(1, 'day').format('YYYY-MM-DD');
 const DAY2_AGO  = moment().subtract(2, 'day').format('YYYY-MM-DD');
@@ -147,7 +98,6 @@ const STATUS_BADGE: Record<AppointmentStatus, 'warning' | 'processing' | 'succes
 const AVATAR_COLORS = ['#1890ff', '#722ed1', '#eb2f96', '#52c41a', '#fa8c16'];
 const STRIPE_COLORS = ['#1890ff', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'];
 
-// ==================== SEED DATA ====================
 const INITIAL_SERVICES: Service[] = [
   { id: 's1', name: 'Cắt tóc nam',     price: 80000,  duration: 30,  category: 'Tóc', description: 'Cắt tóc nam theo yêu cầu',  active: true },
   { id: 's2', name: 'Cắt + Gội đầu',   price: 120000, duration: 45,  category: 'Tóc', description: 'Cắt tóc và gội đầu',        active: true },
@@ -210,7 +160,6 @@ const INITIAL_REVIEWS: Review[] = [
   { id: 'r2', appointmentId: 'a5', customerId: 'c5', customerName: 'Bùi Văn Hùng',  employeeId: 'e2', serviceId: 's6', rating: 4, comment: 'Dịch vụ tốt, nhân viên chuyên nghiệp. Sẽ quay lại!', createdAt: moment().subtract(2, 'day').toISOString() },
 ];
 
-// ==================== MAIN COMPONENT ====================
 const AppointmentApp: React.FC = () => {
   const [activeMenu, setActiveMenu]         = useState('dashboard');
   const [employees, setEmployees]           = useState<Employee[]>(INITIAL_EMPLOYEES);
@@ -235,7 +184,6 @@ const AppointmentApp: React.FC = () => {
   const [replyForm]  = Form.useForm();
   const [reviewForm] = Form.useForm();
 
-  // ==================== HELPERS ====================
   const getEmployee = (id: string) => employees.find(e => e.id === id);
   const getService  = (id: string) => services.find(s => s.id === id);
   const getReview   = (id: string) => reviews.find(r => r.id === id);
@@ -269,7 +217,6 @@ const AppointmentApp: React.FC = () => {
     return emp.workSchedules.some(s => s.dayOfWeek === dow);
   };
 
-  // ==================== STATS ====================
   const stats = useMemo(() => {
     const thisMonth  = moment().format('YYYY-MM');
     const todayApts  = appointments.filter(a => a.date === TODAY);
@@ -289,7 +236,6 @@ const AppointmentApp: React.FC = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appointments]);
 
-  // ==================== EMPLOYEE CRUD ====================
   const openEmpModal = (emp?: Employee) => {
     setEditEmployee(emp || null);
     empForm.resetFields();
@@ -330,7 +276,6 @@ const AppointmentApp: React.FC = () => {
     setEmpModal(false);
   };
 
-  // ==================== SERVICE CRUD ====================
   const openSvcModal = (svc?: Service) => {
     setEditService(svc || null);
     svcForm.resetFields();
@@ -349,7 +294,6 @@ const AppointmentApp: React.FC = () => {
     setSvcModal(false);
   };
 
-  // ==================== APPOINTMENT CRUD ====================
   const openAptModal = (apt?: Appointment) => {
     setEditAppointment(apt || null);
     aptForm.resetFields();
@@ -412,7 +356,6 @@ const AppointmentApp: React.FC = () => {
     message.success('Đã cập nhật trạng thái lịch hẹn!');
   };
 
-  // ==================== REVIEW / REPLY ====================
   const saveReview = (vals: any) => {
     if (!reviewModal) return;
     const newRv: Review = {
@@ -438,7 +381,6 @@ const AppointmentApp: React.FC = () => {
     replyForm.resetFields();
   };
 
-  // ==================== PAGE: DASHBOARD ====================
   const renderDashboard = () => (
     <div>
       <Title level={4} style={{ marginBottom: 24 }}>📊 Tổng quan hôm nay</Title>
@@ -535,7 +477,6 @@ const AppointmentApp: React.FC = () => {
     </div>
   );
 
-  // ==================== PAGE: EMPLOYEES ====================
   const renderEmployees = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -621,7 +562,6 @@ const AppointmentApp: React.FC = () => {
     </div>
   );
 
-  // ==================== PAGE: SERVICES ====================
   const renderServices = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
@@ -663,7 +603,6 @@ const AppointmentApp: React.FC = () => {
     </div>
   );
 
-  // ==================== PAGE: APPOINTMENTS ====================
   const renderAppointments = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
@@ -761,7 +700,6 @@ const AppointmentApp: React.FC = () => {
     </div>
   );
 
-  // ==================== PAGE: REVIEWS ====================
   const renderReviews = () => (
     <div>
       <Title level={4} style={{ marginBottom: 20 }}>⭐ Đánh giá & Phản hồi</Title>
@@ -828,7 +766,6 @@ const AppointmentApp: React.FC = () => {
     </div>
   );
 
-  // ==================== PAGE: STATS ====================
   const renderStats = () => {
     const byService = services.map(svc => {
       const apts = appointments.filter(a => a.serviceId === svc.id && a.status === 'completed');
@@ -953,7 +890,6 @@ const AppointmentApp: React.FC = () => {
     );
   };
 
-  // ==================== MENU CONFIG ====================
   const menuItems = [
     { key: 'dashboard',    icon: <BarChartOutlined />, label: 'Tổng quan' },
     { key: 'appointments', icon: <CalendarOutlined />, label: 'Lịch hẹn' },
@@ -975,16 +911,13 @@ const AppointmentApp: React.FC = () => {
     }
   };
 
-  // ==================== LAYOUT ====================
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Header style={{ background: '#001529', padding: '0', display: 'flex', alignItems: 'center', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>
-        {/* Logo */}
         <div style={{ width: 180, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 18, fontWeight: 700, borderRight: '1px solid rgba(255,255,255,0.1)', height: '100%', flexShrink: 0 }}>
             HD SALON
         </div>
 
-        {/* Nav Menu */}
         <Menu
           theme="dark"
           mode="horizontal"
@@ -997,7 +930,6 @@ const AppointmentApp: React.FC = () => {
           ))}
         </Menu>
 
-        {/* Right actions */}
         <Space style={{ paddingRight: 24, flexShrink: 0 }}>
           <Badge count={stats.pendingCount} showZero={false}>
             <Button icon={<ClockCircleOutlined />} onClick={() => setActiveMenu('appointments')}
@@ -1017,8 +949,7 @@ const AppointmentApp: React.FC = () => {
         </Content>
       </Layout>
 
-      {/* ===== EMPLOYEE MODAL ===== */}
-      <Modal title={editEmployee ? '✏️ Sửa nhân viên' : '➕ Thêm nhân viên'}
+      <Modal title={editEmployee ? 'Sửa nhân viên' : 'Thêm nhân viên'}
         visible={empModal} onCancel={() => setEmpModal(false)} onOk={() => empForm.submit()}
         okText="Lưu" cancelText="Hủy" width={600} destroyOnClose>
         <Form form={empForm} layout="vertical" onFinish={saveEmployee}>
@@ -1100,8 +1031,7 @@ const AppointmentApp: React.FC = () => {
         </Form>
       </Modal>
 
-      {/* ===== APPOINTMENT MODAL ===== */}
-      <Modal title={editAppointment ? '✏️ Sửa lịch hẹn' : '📅 Đặt lịch hẹn mới'}
+      <Modal title={editAppointment ? 'Sửa lịch hẹn' : 'Đặt lịch hẹn mới'}
         visible={aptModal} onCancel={() => setAptModal(false)} onOk={() => aptForm.submit()}
         okText="Xác nhận" cancelText="Hủy" width={560} destroyOnClose>
         <Form form={aptForm} layout="vertical" onFinish={saveAppointment}>
@@ -1148,8 +1078,7 @@ const AppointmentApp: React.FC = () => {
         </Form>
       </Modal>
 
-      {/* ===== REVIEW MODAL ===== */}
-      <Modal title="⭐ Đánh giá dịch vụ" visible={!!reviewModal}
+      <Modal title="Đánh giá dịch vụ" visible={!!reviewModal}
         onCancel={() => setReviewModal(null)} onOk={() => reviewForm.submit()}
         okText="Gửi đánh giá" cancelText="Hủy" destroyOnClose>
         {reviewModal && (
