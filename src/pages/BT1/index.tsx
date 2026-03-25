@@ -1,599 +1,374 @@
-import React, { useState, useMemo } from 'react';
-import {Layout,Menu,Table,Button,Modal,Form,Input,Select,DatePicker,TimePicker,Tag,Rate,Card,Row,Col,Statistic,Badge,Avatar,Drawer,Space,Popconfirm,message,Typography,Progress,Descriptions,Empty,InputNumber,Alert,} from 'antd';
-import {UserOutlined,CalendarOutlined,BarChartOutlined,StarOutlined,PlusOutlined,EditOutlined,DeleteOutlined,CheckOutlined,CloseOutlined,ClockCircleOutlined,DollarOutlined,TeamOutlined,ShopOutlined,MessageOutlined,FileTextOutlined,ScheduleOutlined,} from '@ant-design/icons';
-import moment, { Moment } from 'moment';
-import 'moment/locale/vi';
-
-moment.locale('vi');
+import { useState, useCallback, useMemo } from 'react';
+import {
+  Layout,
+  Menu,
+  Table,
+  Button,
+  Modal,
+  Form,
+  Input,
+  DatePicker,
+  Select,
+  Space,
+  Tag,
+  Typography,
+  Card,
+  Statistic,
+  Row,
+  Col,
+  Divider,
+  Popconfirm,
+  message,
+  Badge,
+  InputNumber,
+  Descriptions,
+  Alert,
+  Result,
+} from 'antd';
+import moment from 'moment';
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 const { Option } = Select;
+import { generateId, rankColor } from './helpers/helper';
+import { initialBooks, initialCustomFields, initialDecisions, initialDiplomas } from './mock/data';
+import { DiplomaBook, GraduationDecision, CustomField, DiplomaRecord, FieldType } from './types/type';
 
-type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
-type DayOfWeek = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+type Role = 'admin' | 'user';
 
-interface WorkSchedule {
-  dayOfWeek: DayOfWeek;
-  startTime: string;
-  endTime: string;
-}
+const ACCOUNTS: { username: string; password: string; role: Role; displayName: string }[] = [
+  { username: 'admin', password: 'admin123', role: 'admin', displayName: 'Quản trị viên' },
+  { username: 'nhanvien', password: '123456', role: 'admin', displayName: 'Chuyên viên phòng VB' },
+  { username: 'sinhvien', password: '123456', role: 'user', displayName: 'Người dùng' },
+];
 
-interface Employee {
-  id: string;
-  name: string;
-  phone: string;
-  email: string;
-  avatar: string;
-  specialization: string;
-  maxClientsPerDay: number;
-  workSchedules: WorkSchedule[];
-  serviceIds: string[];
-  active: boolean;
-}
+const LoginScreen: React.FC<{ onLogin: (role: Role, name: string) => void }> = ({ onLogin }) => {
+  const [form] = Form.useForm();
+  const [error, setError] = useState('');
 
-interface Service {
-  id: string;
-  name: string;
-  price: number;
-  duration: number;
-  category: string;
-  description: string;
-  active: boolean;
-}
+  const handleLogin = () => {
+    form.validateFields().then(vals => {
+      const account = ACCOUNTS.find(a => a.username === vals.username && a.password === vals.password);
+      if (!account) { setError('Sai tài khoản hoặc mật khẩu'); return; }
+      setError('');
+      onLogin(account.role, account.displayName);
+    });
+  };
 
-interface Appointment {
-  id: string;
-  customerId: string;
-  customerName: string;
-  customerPhone: string;
-  employeeId: string;
-  serviceId: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  status: AppointmentStatus;
-  note: string;
-  createdAt: string;
-  reviewId?: string;
-}
-
-interface Review {
-  id: string;
-  appointmentId: string;
-  customerId: string;
-  customerName: string;
-  employeeId: string;
-  serviceId: string;
-  rating: number;
-  comment: string;
-  createdAt: string;
-  reply?: string;
-  repliedAt?: string;
-}
-
-const TODAY    = moment().format('YYYY-MM-DD');
-const YESTERDAY = moment().subtract(1, 'day').format('YYYY-MM-DD');
-const DAY2_AGO  = moment().subtract(2, 'day').format('YYYY-MM-DD');
-const DAY3_AGO  = moment().subtract(3, 'day').format('YYYY-MM-DD');
-const TOMORROW  = moment().add(1, 'day').format('YYYY-MM-DD');
-
-const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-
-const STATUS_CONFIG: Record<AppointmentStatus, { color: string; label: string }> = {
-  pending:   { color: 'orange', label: 'Chờ duyệt' },
-  confirmed: { color: 'blue',   label: 'Đã xác nhận' },
-  completed: { color: 'green',  label: 'Hoàn thành' },
-  cancelled: { color: 'red',    label: 'Đã hủy' },
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f2f5' }}>
+      <Card style={{ width: 380, borderRadius: 12, boxShadow: '0 4px 24px rgba(0,0,0,0.1)' }}>
+        <div style={{ textAlign: 'center', marginBottom: 24 }}>
+          <Title level={4} style={{ margin: 0 }}>Hệ thống Quản lý Văn bằng</Title>
+          <Text type="secondary">Học Viện Công Nghệ Bưu Chính Viễn Thông</Text>
+        </div>
+        {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} showIcon />}
+        <Form form={form} layout="vertical" onFinish={handleLogin}>
+          <Form.Item name="username" label="Tên đăng nhập" rules={[{ required: true, message: 'Nhập tên đăng nhập' }]}>
+            <Input placeholder="admin / nhanvien / sinhvien" />
+          </Form.Item>
+          <Form.Item name="password" label="Mật khẩu" rules={[{ required: true, message: 'Nhập mật khẩu' }]}>
+            <Input.Password placeholder="Nhập mật khẩu" />
+          </Form.Item>
+          <Form.Item style={{ marginBottom: 8 }}>
+            <Button type="primary" htmlType="submit" block>Đăng nhập</Button>
+          </Form.Item>
+        </Form>
+        <Divider style={{ margin: '12px 0 8px' }} />
+        <div style={{ fontSize: 12, color: '#888' }}>
+          <div>Demo: <b>admin</b> / admin123 - Quản trị viên</div>
+          <div>Demo: <b>nhanvien</b> / 123456 - Chuyên viên</div>
+          <div>Demo: <b>sinhvien</b> / 123456 - Người dùng (chỉ tra cứu)</div>
+        </div>
+      </Card>
+    </div>
+  );
 };
 
-// antd v4 Badge status values
-const STATUS_BADGE: Record<AppointmentStatus, 'warning' | 'processing' | 'success' | 'error' | 'default'> = {
-  pending:   'warning',
-  confirmed: 'processing',
-  completed: 'success',
-  cancelled: 'error',
-};
+const App = () => {
+  // Auth
+  const [role, setRole] = useState<Role | null>(null);
+  const [displayName, setDisplayName] = useState('');
 
-const AVATAR_COLORS = ['#1890ff', '#722ed1', '#eb2f96', '#52c41a', '#fa8c16'];
-const STRIPE_COLORS = ['#1890ff', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'];
+  const handleLogin = (r: Role, name: string) => { setRole(r); setDisplayName(name); };
+  const handleLogout = () => { setRole(null); setDisplayName(''); setActiveMenu(r => r === 'lookup' ? 'lookup' : 'dashboard'); };
 
-const INITIAL_SERVICES: Service[] = [
-  { id: 's1', name: 'Cắt tóc nam',     price: 80000,  duration: 30,  category: 'Tóc', description: 'Cắt tóc nam theo yêu cầu',  active: true },
-  { id: 's2', name: 'Cắt + Gội đầu',   price: 120000, duration: 45,  category: 'Tóc', description: 'Cắt tóc và gội đầu',        active: true },
-  { id: 's3', name: 'Uốn tóc',         price: 350000, duration: 120, category: 'Tóc', description: 'Uốn tóc xoăn các kiểu',     active: true },
-  { id: 's4', name: 'Nhuộm tóc',       price: 450000, duration: 150, category: 'Tóc', description: 'Nhuộm tóc màu theo yêu cầu',active: true },
-  { id: 's5', name: 'Massage toàn thân',price: 250000, duration: 60,  category: 'Spa', description: 'Massage toàn thân thư giãn', active: true },
-  { id: 's6', name: 'Chăm sóc da mặt', price: 180000, duration: 60,  category: 'Spa', description: 'Làm sạch và dưỡng da mặt',   active: true },
-];
+  const [activeMenu, setActiveMenu] = useState<string>('dashboard');
 
-const INITIAL_EMPLOYEES: Employee[] = [
-  {
-    id: 'e1', name: 'Nguyễn Văn An', phone: '0901234567', email: 'an@salon.com',
-    avatar: 'A', specialization: 'Stylist tóc', maxClientsPerDay: 10,
-    workSchedules: [
-      { dayOfWeek: 1, startTime: '09:00', endTime: '17:00' },
-      { dayOfWeek: 2, startTime: '09:00', endTime: '17:00' },
-      { dayOfWeek: 3, startTime: '09:00', endTime: '17:00' },
-      { dayOfWeek: 4, startTime: '09:00', endTime: '17:00' },
-      { dayOfWeek: 5, startTime: '09:00', endTime: '17:00' },
-    ],
-    serviceIds: ['s1', 's2', 's3', 's4'], active: true,
-  },
-  {
-    id: 'e2', name: 'Trần Thị Bình', phone: '0912345678', email: 'binh@salon.com',
-    avatar: 'B', specialization: 'Chuyên viên spa', maxClientsPerDay: 8,
-    workSchedules: [
-      { dayOfWeek: 2, startTime: '08:00', endTime: '16:00' },
-      { dayOfWeek: 3, startTime: '08:00', endTime: '16:00' },
-      { dayOfWeek: 4, startTime: '08:00', endTime: '16:00' },
-      { dayOfWeek: 5, startTime: '08:00', endTime: '16:00' },
-      { dayOfWeek: 6, startTime: '09:00', endTime: '17:00' },
-    ],
-    serviceIds: ['s5', 's6'], active: true,
-  },
-  {
-    id: 'e3', name: 'Lê Minh Châu', phone: '0923456789', email: 'chau@salon.com',
-    avatar: 'C', specialization: 'Stylist tóc & Nail', maxClientsPerDay: 12,
-    workSchedules: [
-      { dayOfWeek: 1, startTime: '10:00', endTime: '18:00' },
-      { dayOfWeek: 3, startTime: '10:00', endTime: '18:00' },
-      { dayOfWeek: 5, startTime: '10:00', endTime: '18:00' },
-      { dayOfWeek: 6, startTime: '09:00', endTime: '17:00' },
-      { dayOfWeek: 0, startTime: '09:00', endTime: '17:00' },
-    ],
-    serviceIds: ['s1', 's2', 's3', 's4', 's5'], active: true,
-  },
-];
+  const [books, setBooks] = useState<DiplomaBook[]>(initialBooks);
+  const [decisions, setDecisions] = useState<GraduationDecision[]>(initialDecisions);
+  const [customFields, setCustomFields] = useState<CustomField[]>(initialCustomFields);
+  const [diplomas, setDiplomas] = useState<DiplomaRecord[]>(initialDiplomas);
 
-const INITIAL_APPOINTMENTS: Appointment[] = [
-  { id: 'a1', customerId: 'c1', customerName: 'Phạm Quốc Dũng',  customerPhone: '0934567890', employeeId: 'e1', serviceId: 's1', date: TODAY,    startTime: '09:00', endTime: '09:30', status: 'confirmed', note: '',            createdAt: moment().subtract(1, 'day').toISOString() },
-  { id: 'a2', customerId: 'c2', customerName: 'Hoàng Thị Em',    customerPhone: '0945678901', employeeId: 'e2', serviceId: 's5', date: TODAY,    startTime: '10:00', endTime: '11:00', status: 'pending',   note: 'Khách VIP',   createdAt: moment().subtract(2, 'hour').toISOString() },
-  { id: 'a3', customerId: 'c3', customerName: 'Vũ Văn Phong',    customerPhone: '0956789012', employeeId: 'e1', serviceId: 's2', date: YESTERDAY, startTime: '14:00', endTime: '14:45', status: 'completed', note: '',            createdAt: moment().subtract(2, 'day').toISOString(), reviewId: 'r1' },
-  { id: 'a4', customerId: 'c4', customerName: 'Đặng Thị Giang',  customerPhone: '0967890123', employeeId: 'e3', serviceId: 's3', date: TOMORROW,  startTime: '11:00', endTime: '13:00', status: 'confirmed', note: 'Uốn xoăn nhẹ', createdAt: moment().toISOString() },
-  { id: 'a5', customerId: 'c5', customerName: 'Bùi Văn Hùng',    customerPhone: '0978901234', employeeId: 'e2', serviceId: 's6', date: DAY2_AGO,  startTime: '09:00', endTime: '10:00', status: 'completed', note: '',            createdAt: moment().subtract(3, 'day').toISOString(), reviewId: 'r2' },
-  { id: 'a6', customerId: 'c1', customerName: 'Phạm Quốc Dũng',  customerPhone: '0934567890', employeeId: 'e1', serviceId: 's4', date: DAY3_AGO,  startTime: '13:00', endTime: '15:30', status: 'completed', note: '',            createdAt: moment().subtract(4, 'day').toISOString() },
-];
+  const [bookModal, setBookModal] = useState(false);
+  const [editingBook, setEditingBook] = useState<DiplomaBook | null>(null);
+  const [bookForm] = Form.useForm();
 
-const INITIAL_REVIEWS: Review[] = [
-  { id: 'r1', appointmentId: 'a3', customerId: 'c3', customerName: 'Vũ Văn Phong', employeeId: 'e1', serviceId: 's2', rating: 5, comment: 'Nhân viên An rất nhiệt tình, cắt đẹp lắm!',          createdAt: moment().subtract(1, 'day').toISOString(), reply: 'Cảm ơn anh đã tin tưởng! Hẹn gặp lại anh.', repliedAt: moment().subtract(20, 'hour').toISOString() },
-  { id: 'r2', appointmentId: 'a5', customerId: 'c5', customerName: 'Bùi Văn Hùng',  employeeId: 'e2', serviceId: 's6', rating: 4, comment: 'Dịch vụ tốt, nhân viên chuyên nghiệp. Sẽ quay lại!', createdAt: moment().subtract(2, 'day').toISOString() },
-];
+  const [decisionModal, setDecisionModal] = useState(false);
+  const [editingDecision, setEditingDecision] = useState<GraduationDecision | null>(null);
+  const [decisionForm] = Form.useForm();
 
-const AppointmentApp: React.FC = () => {
-  const [activeMenu, setActiveMenu]         = useState('dashboard');
-  const [employees, setEmployees]           = useState<Employee[]>(INITIAL_EMPLOYEES);
-  const [services, setServices]             = useState<Service[]>(INITIAL_SERVICES);
-  const [appointments, setAppointments]     = useState<Appointment[]>(INITIAL_APPOINTMENTS);
-  const [reviews, setReviews]               = useState<Review[]>(INITIAL_REVIEWS);
+  const [fieldModal, setFieldModal] = useState(false);
+  const [editingField, setEditingField] = useState<CustomField | null>(null);
+  const [fieldForm] = Form.useForm();
 
-  const [empModal, setEmpModal]             = useState(false);
-  const [svcModal, setSvcModal]             = useState(false);
-  const [aptModal, setAptModal]             = useState(false);
-  const [reviewDrawer, setReviewDrawer]     = useState<string | null>(null);
-  const [replyModal, setReplyModal]         = useState<Review | null>(null);
-  const [editEmployee, setEditEmployee]     = useState<Employee | null>(null);
-  const [editService, setEditService]       = useState<Service | null>(null);
-  const [editAppointment, setEditAppointment] = useState<Appointment | null>(null);
-  const [aptDetailDrawer, setAptDetailDrawer] = useState<Appointment | null>(null);
-  const [reviewModal, setReviewModal]       = useState<Appointment | null>(null);
+  const [diplomaModal, setDiplomaModal] = useState(false);
+  const [editingDiploma, setEditingDiploma] = useState<DiplomaRecord | null>(null);
+  const [diplomaForm] = Form.useForm();
 
-  const [empForm]    = Form.useForm();
-  const [svcForm]    = Form.useForm();
-  const [aptForm]    = Form.useForm();
-  const [replyForm]  = Form.useForm();
-  const [reviewForm] = Form.useForm();
+  const [viewDiplomaModal, setViewDiplomaModal] = useState(false);
+  const [viewingDiploma, setViewingDiploma] = useState<DiplomaRecord | null>(null);
 
-  const getEmployee = (id: string) => employees.find(e => e.id === id);
-  const getService  = (id: string) => services.find(s => s.id === id);
-  const getReview   = (id: string) => reviews.find(r => r.id === id);
+  const [lookupForm] = Form.useForm();
+  const [lookupResults, setLookupResults] = useState<DiplomaRecord[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [countedDecisions, setCountedDecisions] = useState<Set<string>>(new Set());
 
-  const getEmployeeRating = (empId: string) => {
-    const list = reviews.filter(r => r.employeeId === empId);
-    return list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : 0;
+  const openAddBook = () => { setEditingBook(null); bookForm.resetFields(); setBookModal(true); };
+  const openEditBook = (b: DiplomaBook) => { setEditingBook(b); bookForm.setFieldsValue({ year: b.year, name: b.name }); setBookModal(true); };
+  const saveBook = () => {
+    bookForm.validateFields().then(vals => {
+      if (editingBook) {
+        setBooks(prev => prev.map(b => b.id === editingBook.id ? { ...b, ...vals } : b));
+        message.success('Đã cập nhật sổ văn bằng');
+      } else {
+        if (books.find(b => b.year === vals.year)) { message.error('Năm này đã có sổ văn bằng'); return; }
+        // Sổ mới: currentSerial bắt đầu từ 0, văn bằng đầu tiên sẽ là 1
+        setBooks(prev => [...prev, { id: generateId(), currentSerial: 0, ...vals }]);
+        message.success('Đã thêm sổ văn bằng mới — số vào sổ sẽ bắt đầu từ 1');
+      }
+      setBookModal(false);
+    });
+  };
+  const deleteBook = (id: string) => {
+    if (decisions.some(d => d.bookId === id)) { message.error('Không thể xóa: sổ đang có quyết định liên kết'); return; }
+    setBooks(prev => prev.filter(b => b.id !== id));
+    message.success('Đã xóa sổ văn bằng');
   };
 
-  const checkConflict = (empId: string, date: string, start: string, end: string, excludeId?: string) =>
-    appointments.filter(
-      a =>
-        a.id !== excludeId &&
-        a.employeeId === empId &&
-        a.date === date &&
-        a.status !== 'cancelled' &&
-        !(end <= a.startTime || start >= a.endTime),
-    );
-
-  const checkMaxClients = (empId: string, date: string, excludeId?: string) => {
-    const emp = getEmployee(empId);
-    if (!emp) return false;
-    return (
-      appointments.filter(a => a.id !== excludeId && a.employeeId === empId && a.date === date && a.status !== 'cancelled').length >=
-      emp.maxClientsPerDay
-    );
+  const openAddDecision = () => { setEditingDecision(null); decisionForm.resetFields(); setDecisionModal(true); };
+  const openEditDecision = (d: GraduationDecision) => {
+    setEditingDecision(d);
+    decisionForm.setFieldsValue({ decisionNumber: d.decisionNumber, issueDate: moment(d.issueDate), summary: d.summary, bookId: d.bookId });
+    setDecisionModal(true);
+  };
+  const saveDecision = () => {
+    decisionForm.validateFields().then(vals => {
+      const data = { ...vals, issueDate: vals.issueDate.format('YYYY-MM-DD') };
+      if (editingDecision) {
+        setDecisions(prev => prev.map(d => d.id === editingDecision.id ? { ...d, ...data } : d));
+        message.success('Đã cập nhật quyết định');
+      } else {
+        setDecisions(prev => [...prev, { id: generateId(), lookupCount: 0, ...data }]);
+        message.success('Đã thêm quyết định');
+      }
+      setDecisionModal(false);
+    });
+  };
+  const deleteDecision = (id: string) => {
+    if (diplomas.some(d => d.decisionId === id)) { message.error('Không thể xóa: quyết định đang có văn bằng liên kết'); return; }
+    setDecisions(prev => prev.filter(d => d.id !== id));
+    message.success('Đã xóa quyết định');
   };
 
-  const isEmployeeWorking = (emp: Employee, date: string) => {
-    const dow = moment(date).day() as DayOfWeek;
-    return emp.workSchedules.some(s => s.dayOfWeek === dow);
+  const openAddField = () => { setEditingField(null); fieldForm.resetFields(); setFieldModal(true); };
+  const openEditField = (f: CustomField) => { setEditingField(f); fieldForm.setFieldsValue(f); setFieldModal(true); };
+  const saveField = () => {
+    fieldForm.validateFields().then(vals => {
+      if (editingField) {
+        setCustomFields(prev => prev.map(f => f.id === editingField.id ? { ...f, ...vals } : f));
+        message.success('Đã cập nhật trường thông tin');
+      } else {
+        if (customFields.some(f => f.name === vals.name)) { message.error('Tên trường đã tồn tại'); return; }
+        setCustomFields(prev => [...prev, { id: generateId(), ...vals }]);
+        message.success('Đã thêm trường thông tin');
+      }
+      setFieldModal(false);
+    });
   };
+  const deleteField = (id: string) => { setCustomFields(prev => prev.filter(f => f.id !== id)); message.success('Đã xóa trường thông tin'); };
 
-  const stats = useMemo(() => {
-    const thisMonth  = moment().format('YYYY-MM');
-    const todayApts  = appointments.filter(a => a.date === TODAY);
-    const monthApts  = appointments.filter(a => a.date.startsWith(thisMonth));
-    const completed  = appointments.filter(a => a.status === 'completed');
-    const totalRevenue = completed.reduce((s, a) => s + (getService(a.serviceId)?.price || 0), 0);
-    const monthRevenue = monthApts
-      .filter(a => a.status === 'completed')
-      .reduce((s, a) => s + (getService(a.serviceId)?.price || 0), 0);
-    return {
-      todayCount:   todayApts.length,
-      monthCount:   monthApts.length,
-      totalRevenue,
-      monthRevenue,
-      pendingCount: appointments.filter(a => a.status === 'pending').length,
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appointments]);
-
-  const openEmpModal = (emp?: Employee) => {
-    setEditEmployee(emp || null);
-    empForm.resetFields();
-    if (emp) {
-      const days      = emp.workSchedules.map(s => String(s.dayOfWeek));
-      const firstSched = emp.workSchedules[0];
-      empForm.setFieldsValue({
-        name:             emp.name,
-        phone:            emp.phone,
-        email:            emp.email,
-        specialization:   emp.specialization,
-        maxClientsPerDay: emp.maxClientsPerDay,
-        serviceIds:       emp.serviceIds,
-        days,
-        workStart: firstSched ? moment(firstSched.startTime, 'HH:mm') : null,
-        workEnd:   firstSched ? moment(firstSched.endTime,   'HH:mm') : null,
+  const openAddDiploma = () => { setEditingDiploma(null); diplomaForm.resetFields(); setDiplomaModal(true); };
+  const openEditDiploma = (d: DiplomaRecord) => {
+    setEditingDiploma(d);
+    const customVals: Record<string, any> = {};
+    customFields.forEach(cf => {
+      customVals[`cf_${cf.name}`] = cf.type === 'Date' && d.customFields[cf.name] ? moment(d.customFields[cf.name]) : d.customFields[cf.name];
+    });
+    diplomaForm.setFieldsValue({ diplomaId: d.diplomaId, studentId: d.studentId, fullName: d.fullName, birthDate: moment(d.birthDate), decisionId: d.decisionId, ...customVals });
+    setDiplomaModal(true);
+  };
+  const saveDiploma = () => {
+    diplomaForm.validateFields().then(vals => {
+      const customVals: Record<string, any> = {};
+      customFields.forEach(cf => {
+        const v = vals[`cf_${cf.name}`];
+        customVals[cf.name] = cf.type === 'Date' && v ? v.format('YYYY-MM-DD') : v;
+        delete vals[`cf_${cf.name}`];
       });
-    }
-    setEmpModal(true);
+      const dec = decisions.find(d => d.id === vals.decisionId)!;
+      const bookId = dec.bookId;
+      if (editingDiploma) {
+        setDiplomas(prev => prev.map(d => d.id === editingDiploma.id ? {
+          ...d, diplomaId: vals.diplomaId, studentId: vals.studentId, fullName: vals.fullName,
+          birthDate: vals.birthDate.format('YYYY-MM-DD'), decisionId: vals.decisionId, bookId, customFields: customVals,
+        } : d));
+        message.success('Đã cập nhật văn bằng');
+      } else {
+        let newSerial = 1;
+        setBooks(prev => prev.map(b => {
+          if (b.id === bookId) {
+            newSerial = b.currentSerial + 1;
+            return { ...b, currentSerial: newSerial };
+          }
+          return b;
+        }));
+        setDiplomas(prev => [...prev, {
+          id: generateId(), serialNumber: newSerial,
+          diplomaId: vals.diplomaId, studentId: vals.studentId, fullName: vals.fullName,
+          birthDate: vals.birthDate.format('YYYY-MM-DD'), decisionId: vals.decisionId, bookId, customFields: customVals,
+        }]);
+        message.success('Đã thêm văn bằng');
+      }
+      setDiplomaModal(false);
+    });
   };
+  const deleteDiploma = (id: string) => { setDiplomas(prev => prev.filter(d => d.id !== id)); message.success('Đã xóa văn bằng'); };
+  const viewDiploma = (d: DiplomaRecord) => { setViewingDiploma(d); setViewDiplomaModal(true); };
 
-  const saveEmployee = (vals: any) => {
-    const schedules: WorkSchedule[] = (vals.days || []).map((d: string) => ({
-      dayOfWeek: parseInt(d, 10) as DayOfWeek,
-      startTime: vals.workStart ? (vals.workStart as Moment).format('HH:mm') : '09:00',
-      endTime:   vals.workEnd   ? (vals.workEnd   as Moment).format('HH:mm') : '17:00',
-    }));
-    if (editEmployee) {
-      setEmployees(prev => prev.map(e => e.id === editEmployee.id ? { ...e, ...vals, workSchedules: schedules } : e));
-      message.success('Cập nhật nhân viên thành công!');
-    } else {
-      setEmployees(prev => [
-        ...prev,
-        { id: `e${Date.now()}`, avatar: (vals.name as string)[0].toUpperCase(), workSchedules: schedules, active: true, ...vals },
-      ]);
-      message.success('Thêm nhân viên thành công!');
-    }
-    setEmpModal(false);
-  };
-
-  const openSvcModal = (svc?: Service) => {
-    setEditService(svc || null);
-    svcForm.resetFields();
-    if (svc) svcForm.setFieldsValue(svc);
-    setSvcModal(true);
-  };
-
-  const saveService = (vals: any) => {
-    if (editService) {
-      setServices(prev => prev.map(s => s.id === editService.id ? { ...s, ...vals } : s));
-      message.success('Cập nhật dịch vụ thành công!');
-    } else {
-      setServices(prev => [...prev, { id: `s${Date.now()}`, active: true, ...vals }]);
-      message.success('Thêm dịch vụ thành công!');
-    }
-    setSvcModal(false);
-  };
-
-  const openAptModal = (apt?: Appointment) => {
-    setEditAppointment(apt || null);
-    aptForm.resetFields();
-    if (apt) {
-      aptForm.setFieldsValue({
-        customerName:  apt.customerName,
-        customerPhone: apt.customerPhone,
-        serviceId:     apt.serviceId,
-        employeeId:    apt.employeeId,
-        note:          apt.note,
-        date:      moment(apt.date, 'YYYY-MM-DD'),
-        startTime: moment(apt.startTime, 'HH:mm'),
+  const handleLookup = useCallback(() => {
+    lookupForm.validateFields().then(vals => {
+      const filled = Object.entries(vals).filter(([, v]) => v !== undefined && v !== '' && v !== null);
+      if (filled.length < 2) { message.warning('Vui lòng nhập ít nhất 2 tham số tìm kiếm'); return; }
+      const { diplomaId, serialNumber, studentId, fullName, birthDate } = vals;
+      const results = diplomas.filter(d => {
+        if (diplomaId && !d.diplomaId.toLowerCase().includes(diplomaId.toLowerCase())) return false;
+        if (serialNumber !== undefined && serialNumber !== null && serialNumber !== '' && d.serialNumber !== Number(serialNumber)) return false;
+        if (studentId && !d.studentId.toLowerCase().includes(studentId.toLowerCase())) return false;
+        if (fullName && !d.fullName.toLowerCase().includes(fullName.toLowerCase())) return false;
+        if (birthDate && d.birthDate !== birthDate.format('YYYY-MM-DD')) return false;
+        return true;
       });
-    }
-    setAptModal(true);
+      setLookupResults(results);
+      setHasSearched(true);
+
+      const newDecisionIds = [...new Set(results.map(r => r.decisionId))].filter(id => !countedDecisions.has(id));
+      if (newDecisionIds.length > 0) {
+        setCountedDecisions(prev => new Set([...prev, ...newDecisionIds]));
+        setDecisions(prev => prev.map(dec => newDecisionIds.includes(dec.id) ? { ...dec, lookupCount: dec.lookupCount + 1 } : dec));
+      }
+    });
+  }, [diplomas, lookupForm, countedDecisions]);
+
+  const resetLookup = () => {
+    lookupForm.resetFields();
+    setLookupResults([]);
+    setHasSearched(false);
+    setCountedDecisions(new Set()); // reset phiên tra cứu
   };
 
-  const saveAppointment = (vals: any) => {
-    const date      = (vals.date as Moment).format('YYYY-MM-DD');
-    const svc       = getService(vals.serviceId)!;
-    const startTime = (vals.startTime as Moment).format('HH:mm');
-    const endTime   = moment(startTime, 'HH:mm').add(svc.duration, 'minute').format('HH:mm');
-
-    if (checkConflict(vals.employeeId, date, startTime, endTime, editAppointment?.id).length) {
-      message.error('Nhân viên đã có lịch hẹn trong thời gian này!');
-      return;
-    }
-    if (checkMaxClients(vals.employeeId, date, editAppointment?.id)) {
-      message.error('Nhân viên đã đạt số khách tối đa trong ngày!');
-      return;
-    }
-    const emp = getEmployee(vals.employeeId)!;
-    if (!isEmployeeWorking(emp, date)) {
-      message.error('Nhân viên không làm việc vào ngày này!');
-      return;
-    }
-
-    if (editAppointment) {
-      setAppointments(prev =>
-        prev.map(a => a.id === editAppointment.id ? { ...a, ...vals, date, startTime, endTime } : a),
-      );
-      message.success('Cập nhật lịch hẹn thành công!');
-    } else {
-      setAppointments(prev => [
-        ...prev,
-        {
-          id: `a${Date.now()}`, customerId: `c${Date.now()}`, status: 'pending' as AppointmentStatus,
-          date, startTime, endTime, createdAt: new Date().toISOString(),
-          customerName: vals.customerName, customerPhone: vals.customerPhone,
-          serviceId: vals.serviceId, employeeId: vals.employeeId, note: vals.note || '',
-        },
-      ]);
-      message.success('Đặt lịch hẹn thành công!');
-    }
-    setAptModal(false);
+  const totalLookups = useMemo(() => decisions.reduce((s, d) => s + d.lookupCount, 0), [decisions]);
+  const getBookName = (id: string) => books.find(b => b.id === id)?.name ?? id;
+  const getDecisionNum = (id: string) => decisions.find(d => d.id === id)?.decisionNumber ?? id;
+  const fieldTypeTag = (t: FieldType) => {
+    const colors: Record<FieldType, string> = { String: 'blue', Number: 'orange', Date: 'purple' };
+    return <Tag color={colors[t]}>{t}</Tag>;
+  };
+  const renderCustomFieldInput = (cf: CustomField) => {
+    if (cf.type === 'Number') return <InputNumber style={{ width: '100%' }} placeholder={`Nhập ${cf.label}`} />;
+    if (cf.type === 'Date') return <DatePicker style={{ width: '100%' }} placeholder={`Chọn ${cf.label}`} format="DD/MM/YYYY" />;
+    return <Input placeholder={`Nhập ${cf.label}`} />;
   };
 
-  const updateStatus = (id: string, status: AppointmentStatus) => {
-    setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
-    message.success('Đã cập nhật trạng thái lịch hẹn!');
-  };
+  if (!role) return <LoginScreen onLogin={handleLogin} />;
 
-  const saveReview = (vals: any) => {
-    if (!reviewModal) return;
-    const newRv: Review = {
-      id: `r${Date.now()}`, appointmentId: reviewModal.id,
-      customerId: reviewModal.customerId, customerName: reviewModal.customerName,
-      employeeId: reviewModal.employeeId, serviceId: reviewModal.serviceId,
-      rating: vals.rating, comment: vals.comment, createdAt: new Date().toISOString(),
-    };
-    setReviews(prev => [...prev, newRv]);
-    setAppointments(prev => prev.map(a => a.id === reviewModal.id ? { ...a, reviewId: newRv.id } : a));
-    message.success('Cảm ơn bạn đã đánh giá!');
-    setReviewModal(null);
-    reviewForm.resetFields();
-  };
+  const isAdmin = role === 'admin';
+  const menuItems = isAdmin
+    ? [
+        { key: 'dashboard', label: 'Tổng quan' },
+        { key: 'books', label: 'Sổ văn bằng' },
+        { key: 'decisions', label: 'Quyết định TN' },
+        { key: 'fields', label: 'Cấu hình biểu mẫu' },
+        { key: 'diplomas', label: 'Thông tin văn bằng' },
+        { key: 'lookup', label: 'Tra cứu văn bằng' },
+      ]
+    : [{ key: 'lookup', label: 'Tra cứu văn bằng' }];
 
-  const saveReply = (vals: any) => {
-    if (!replyModal) return;
-    setReviews(prev =>
-      prev.map(r => r.id === replyModal.id ? { ...r, reply: vals.reply, repliedAt: new Date().toISOString() } : r),
-    );
-    message.success('Đã phản hồi đánh giá!');
-    setReplyModal(null);
-    replyForm.resetFields();
-  };
+  const safeMenu = isAdmin ? activeMenu : 'lookup';
 
   const renderDashboard = () => (
     <div>
-      <Title level={4} style={{ marginBottom: 24 }}>📊 Tổng quan hôm nay</Title>
+      <Title level={4} style={{ marginBottom: 24 }}>Tổng quan hệ thống</Title>
       <Row gutter={[16, 16]}>
-        {[
-          { title: 'Lịch hẹn hôm nay', value: stats.todayCount,   icon: <CalendarOutlined />, bg: 'linear-gradient(135deg,#667eea,#764ba2)' },
-          { title: 'Chờ duyệt',         value: stats.pendingCount,  icon: <ClockCircleOutlined />, bg: 'linear-gradient(135deg,#f093fb,#f5576c)' },
-          { title: 'Lịch hẹn tháng này',value: stats.monthCount,   icon: <ScheduleOutlined />, bg: 'linear-gradient(135deg,#4facfe,#00f2fe)' },
-          { title: 'Doanh thu tháng',   value: stats.monthRevenue, icon: <DollarOutlined />, bg: 'linear-gradient(135deg,#43e97b,#38f9d7)', suffix: 'đ', fmt: true },
-        ].map((item, i) => (
-          <Col xs={24} sm={12} lg={6} key={i}>
-            <Card bordered={false} style={{ background: item.bg }}>
-              <Statistic
-                title={<span style={{ color: 'rgba(255,255,255,0.85)' }}>{item.title}</span>}
-                value={item.value}
-                suffix={item.suffix}
-                valueStyle={{ color: '#fff', fontSize: 28 }}
-                formatter={item.fmt ? (v: any) => Number(v).toLocaleString('vi-VN') : undefined}
-              />
-            </Card>
-          </Col>
-        ))}
-      </Row>
-
-      <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
-        <Col xs={24} lg={14}>
-          <Card
-            title="📅 Lịch hẹn sắp tới" bordered={false}
-            extra={<Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => openAptModal()}>Đặt lịch</Button>}
-          >
-            <Table
-              dataSource={appointments.filter(a => a.date >= TODAY && a.status !== 'cancelled').slice(0, 5)}
-              rowKey="id" size="small" pagination={false}
-              columns={[
-                { title: 'Khách hàng', dataIndex: 'customerName', render: (n: string) => <><UserOutlined style={{ marginRight: 6 }} />{n}</> },
-                { title: 'Ngày giờ', render: (_: any, r: Appointment) => <span>{moment(r.date).format('DD/MM')} {r.startTime}</span> },
-                { title: 'Nhân viên', dataIndex: 'employeeId', render: (id: string) => <Tag color="blue">{getEmployee(id)?.name}</Tag> },
-                { title: 'Trạng thái', dataIndex: 'status', render: (s: AppointmentStatus) => <Badge status={STATUS_BADGE[s]} text={STATUS_CONFIG[s].label} /> },
-              ]}
-            />
+        <Col span={6}>
+          <Card bordered={false} style={{ background: 'linear-gradient(135deg,#1890ff,#096dd9)', borderRadius: 12 }}>
+            <Statistic title={<span style={{ color: '#fff' }}>Sổ văn bằng</span>} value={books.length} valueStyle={{ color: '#fff' }} />
           </Card>
         </Col>
-        <Col xs={24} lg={10}>
-          <Card title="🏆 Nhân viên xuất sắc" bordered={false}>
-            {employees.map((emp, idx) => {
-              const rating  = getEmployeeRating(emp.id);
-              const empApts = appointments.filter(a => a.employeeId === emp.id && a.status === 'completed').length;
-              return (
-                <div key={emp.id} style={{ display: 'flex', alignItems: 'center', marginBottom: 16, padding: '8px 12px', background: '#fafafa', borderRadius: 8 }}>
-                  <Avatar style={{ background: AVATAR_COLORS[idx % AVATAR_COLORS.length], marginRight: 12 }}>{emp.avatar}</Avatar>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 600 }}>{emp.name}</div>
-                    <div style={{ fontSize: 12, color: '#888' }}>{emp.specialization}</div>
-                    <Rate disabled value={rating} style={{ fontSize: 12 }} />
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 700, color: '#1890ff' }}>{empApts}</div>
-                    <div style={{ fontSize: 11, color: '#888' }}>lịch hẹn</div>
-                  </div>
-                </div>
-              );
-            })}
+        <Col span={6}>
+          <Card bordered={false} style={{ background: 'linear-gradient(135deg,#52c41a,#389e0d)', borderRadius: 12 }}>
+            <Statistic title={<span style={{ color: '#fff' }}>Quyết định TN</span>} value={decisions.length} valueStyle={{ color: '#fff' }} />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card bordered={false} style={{ background: 'linear-gradient(135deg,#faad14,#d48806)', borderRadius: 12 }}>
+            <Statistic title={<span style={{ color: '#fff' }}>Tổng văn bằng</span>} value={diplomas.length} valueStyle={{ color: '#fff' }} />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card bordered={false} style={{ background: 'linear-gradient(135deg,#722ed1,#531dab)', borderRadius: 12 }}>
+            <Statistic title={<span style={{ color: '#fff' }}>Tổng lượt tra cứu</span>} value={totalLookups} valueStyle={{ color: '#fff' }} />
           </Card>
         </Col>
       </Row>
-
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24}>
-          <Card title="⭐ Đánh giá gần đây" bordered={false}>
-            {reviews.length === 0 && <Empty description="Chưa có đánh giá" />}
-            {[...reviews].reverse().slice(0, 3).map(rv => (
-              <div key={rv.id} style={{ padding: '12px 0', borderBottom: '1px solid #f0f0f0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <Text strong>{rv.customerName}</Text>
-                    <Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>
-                      → {getEmployee(rv.employeeId)?.name} | {getService(rv.serviceId)?.name}
-                    </Text>
-                    <div><Rate disabled value={rv.rating} style={{ fontSize: 14 }} /></div>
-                    <div style={{ color: '#555', marginTop: 4 }}>{rv.comment}</div>
-                  </div>
-                  <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
-                    {moment(rv.createdAt).format('DD/MM')}
-                  </Text>
-                </div>
-                {rv.reply && (
-                  <Alert message={<><MessageOutlined style={{ marginRight: 6 }} />Phản hồi: {rv.reply}</>} type="info" style={{ marginTop: 8 }} />
-                )}
-              </div>
-            ))}
-          </Card>
-        </Col>
-      </Row>
-    </div>
-  );
-
-  const renderEmployees = () => (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <Title level={4} style={{ margin: 0 }}>👥 Quản lý nhân viên</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => openEmpModal()}>Thêm nhân viên</Button>
-      </div>
-      <Row gutter={[16, 16]}>
-        {employees.map((emp, idx) => {
-          const rating    = getEmployeeRating(emp.id);
-          const empRevs   = reviews.filter(r => r.employeeId === emp.id);
-          const todayApts = appointments.filter(a => a.employeeId === emp.id && a.date === TODAY && a.status !== 'cancelled').length;
-          return (
-            <Col xs={24} md={12} lg={8} key={emp.id}>
-              <Card
-                bordered={false} hoverable
-                actions={[
-                  <EditOutlined key="edit" onClick={() => openEmpModal(emp)} />,
-                  <Popconfirm key="del" title="Xác nhận xóa nhân viên?" okText="Xóa" cancelText="Hủy"
-                    onConfirm={() => { setEmployees(prev => prev.filter(e => e.id !== emp.id)); message.success('Đã xóa!'); }}>
-                    <DeleteOutlined style={{ color: '#ff4d4f' }} />
-                  </Popconfirm>,
-                  <Button key="rv" type="link" size="small" style={{ padding: 0 }} onClick={() => setReviewDrawer(emp.id)}>
-                    <StarOutlined /> Đánh giá
-                  </Button>,
-                ]}
-              >
-                <div style={{ textAlign: 'center', marginBottom: 16 }}>
-                  <Avatar size={64} style={{ background: AVATAR_COLORS[idx % AVATAR_COLORS.length], fontSize: 24 }}>{emp.avatar}</Avatar>
-                  <div style={{ marginTop: 8 }}>
-                    <Title level={5} style={{ margin: 0 }}>{emp.name}</Title>
-                    <Tag color="purple">{emp.specialization}</Tag>
-                    {emp.active ? <Tag color="green">Hoạt động</Tag> : <Tag color="red">Nghỉ</Tag>}
-                  </div>
-                  <Rate disabled value={rating} allowHalf style={{ fontSize: 14, marginTop: 8 }} />
-                  <div style={{ fontSize: 12, color: '#888' }}>{empRevs.length} đánh giá</div>
-                </div>
-                <Descriptions size="small" column={1} bordered>
-                  <Descriptions.Item label="SĐT">{emp.phone}</Descriptions.Item>
-                  <Descriptions.Item label="Max/ngày">{emp.maxClientsPerDay} khách</Descriptions.Item>
-                  <Descriptions.Item label="Hôm nay">
-                    <Progress percent={Math.round((todayApts / emp.maxClientsPerDay) * 100)}
-                      format={() => `${todayApts}/${emp.maxClientsPerDay}`} size="small" />
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Lịch làm việc">
-                    {emp.workSchedules.map(s => (
-                      <Tag key={s.dayOfWeek} style={{ marginBottom: 2 }}>
-                        {DAY_NAMES[s.dayOfWeek]} {s.startTime}-{s.endTime}
-                      </Tag>
-                    ))}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Dịch vụ">
-                    {emp.serviceIds.map(id => (
-                      <Tag key={id} color="blue" style={{ marginBottom: 2 }}>{getService(id)?.name}</Tag>
-                    ))}
-                  </Descriptions.Item>
-                </Descriptions>
-              </Card>
-            </Col>
-          );
-        })}
-      </Row>
-
-      <Drawer title={`⭐ Đánh giá — ${getEmployee(reviewDrawer || '')?.name || ''}`}
-        visible={!!reviewDrawer} onClose={() => setReviewDrawer(null)} width={500}>
-        {reviewDrawer && reviews.filter(r => r.employeeId === reviewDrawer).length === 0 && <Empty description="Chưa có đánh giá" />}
-        {reviewDrawer && reviews.filter(r => r.employeeId === reviewDrawer).map(rv => (
-          <Card key={rv.id} style={{ marginBottom: 16 }} size="small">
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Text strong>{rv.customerName}</Text>
-              <Text type="secondary" style={{ fontSize: 11 }}>{moment(rv.createdAt).format('DD/MM/YYYY HH:mm')}</Text>
-            </div>
-            <Rate disabled value={rv.rating} style={{ fontSize: 14 }} />
-            <div style={{ color: '#555', margin: '8px 0' }}>{rv.comment}</div>
-            <Text type="secondary" style={{ fontSize: 12 }}>{getService(rv.serviceId)?.name}</Text>
-            {rv.reply
-              ? <Alert message={<><MessageOutlined style={{ marginRight: 6 }} />{rv.reply}</>} type="info" style={{ marginTop: 8 }} />
-              : <Button size="small" icon={<MessageOutlined />} style={{ marginTop: 8 }}
-                  onClick={() => { setReplyModal(rv); replyForm.resetFields(); }}>Phản hồi</Button>
-            }
-          </Card>
-        ))}
-      </Drawer>
-    </div>
-  );
-
-  const renderServices = () => (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
-        <Title level={4} style={{ margin: 0 }}>💼 Quản lý dịch vụ</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => openSvcModal()}>Thêm dịch vụ</Button>
-      </div>
+      <Divider />
+      <Title level={5}>Thống kê lượt tra cứu theo quyết định tốt nghiệp</Title>
       <Table
-        dataSource={services} rowKey="id" bordered
+        size="small"
+        dataSource={[...decisions].sort((a, b) => b.lookupCount - a.lookupCount)}
+        rowKey="id"
+        pagination={false}
         columns={[
-          { title: 'Tên dịch vụ', dataIndex: 'name', render: (n: string) => <Text strong>{n}</Text> },
+          { title: 'Số QĐ', dataIndex: 'decisionNumber', key: 'dn', width: 160 },
+          { title: 'Trích yếu', dataIndex: 'summary', key: 'sum', ellipsis: true },
+          { title: 'Ngày ban hành', dataIndex: 'issueDate', key: 'date', width: 140, render: (v: string) => moment(v).format('DD/MM/YYYY') },
+          { title: 'Sổ văn bằng', dataIndex: 'bookId', key: 'book', render: (id: string) => getBookName(id) },
           {
-            title: 'Danh mục', dataIndex: 'category',
-            render: (c: string) => <Tag color="geekblue">{c}</Tag>,
-            filters: ['Tóc', 'Spa', 'Nail', 'Khác'].map(v => ({ text: v, value: v })),
-            onFilter: (val: any, r: Service) => r.category === val,
+            title: 'Lượt tra cứu', dataIndex: 'lookupCount', key: 'lc', width: 130,
+            render: (v: number) => <Badge count={v} style={{ backgroundColor: v > 10 ? '#52c41a' : '#1890ff' }} showZero />,
           },
+        ]}
+      />
+    </div>
+  );
+
+  const renderBooks = () => (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Title level={4} style={{ margin: 0 }}>Quản lý sổ văn bằng</Title>
+        <Button type="primary" onClick={openAddBook}>Thêm sổ</Button>
+      </div>
+      <Alert style={{ marginBottom: 12 }} type="info" showIcon
+        message="Mỗi năm chỉ được tạo 1 sổ. Khi tạo sổ mới, số vào sổ sẽ tự động reset về 1." />
+      <Table
+        dataSource={books}
+        rowKey="id"
+        columns={[
+          { title: 'Tên sổ', dataIndex: 'name', key: 'name' },
+          { title: 'Năm', dataIndex: 'year', key: 'year', width: 100 },
           {
-            title: 'Giá', dataIndex: 'price',
-            render: (p: number) => <Text type="success" strong>{p.toLocaleString('vi-VN')}đ</Text>,
-            sorter: (a: Service, b: Service) => a.price - b.price,
+            title: 'Số vào sổ hiện tại', dataIndex: 'currentSerial', key: 'cs', width: 180,
+            render: (v: number) => <Tag color={v === 0 ? 'default' : 'blue'}>{v === 0 ? 'Chưa có VB' : v}</Tag>,
           },
-          { title: 'Thời gian', dataIndex: 'duration', render: (d: number) => <><ClockCircleOutlined style={{ marginRight: 4 }} />{d} phút</> },
-          { title: 'Mô tả', dataIndex: 'description', ellipsis: true },
-          { title: 'Trạng thái', dataIndex: 'active', render: (a: boolean) => a ? <Tag color="green">Hoạt động</Tag> : <Tag color="red">Dừng</Tag> },
+          { title: 'Số quyết định', key: 'decCount', width: 130, render: (_: any, r: DiplomaBook) => decisions.filter(d => d.bookId === r.id).length },
+          { title: 'Số văn bằng', key: 'dipCount', width: 120, render: (_: any, r: DiplomaBook) => diplomas.filter(d => d.bookId === r.id).length },
           {
-            title: 'Thao tác',
-            render: (_: any, r: Service) => (
+            title: 'Thao tác', key: 'action', width: 140,
+            render: (_: any, r: DiplomaBook) => (
               <Space>
-                <Button size="small" icon={<EditOutlined />} onClick={() => openSvcModal(r)} />
-                <Popconfirm title="Xóa dịch vụ này?" okText="Xóa" cancelText="Hủy"
-                  onConfirm={() => setServices(prev => prev.filter(s => s.id !== r.id))}>
-                  <Button size="small" danger icon={<DeleteOutlined />} />
+                <Button size="small" onClick={() => openEditBook(r)}>Sửa</Button>
+                <Popconfirm title="Xác nhận xóa sổ văn bằng?" onConfirm={() => deleteBook(r.id)}>
+                  <Button size="small" danger>Xóa</Button>
                 </Popconfirm>
               </Space>
             ),
@@ -603,518 +378,363 @@ const AppointmentApp: React.FC = () => {
     </div>
   );
 
-  const renderAppointments = () => (
+  const renderDecisions = () => (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
-        <Title level={4} style={{ margin: 0 }}>📅 Quản lý lịch hẹn</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => openAptModal()}>Đặt lịch hẹn</Button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Title level={4} style={{ margin: 0 }}>Quản lý quyết định tốt nghiệp</Title>
+        <Button type="primary" onClick={openAddDecision}>Thêm quyết định</Button>
       </div>
       <Table
-        dataSource={[...appointments].sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
-        rowKey="id" bordered
+        dataSource={decisions}
+        rowKey="id"
         columns={[
+          { title: 'Số QĐ', dataIndex: 'decisionNumber', key: 'dn', width: 160 },
+          { title: 'Ngày ban hành', dataIndex: 'issueDate', key: 'date', width: 140, render: (v: string) => moment(v).format('DD/MM/YYYY') },
+          { title: 'Trích yếu', dataIndex: 'summary', key: 'sum', ellipsis: true },
+          { title: 'Sổ văn bằng', dataIndex: 'bookId', key: 'book', render: (id: string) => getBookName(id) },
+          { title: 'Số VB', key: 'dipCount', width: 80, render: (_: any, r: GraduationDecision) => diplomas.filter(d => d.decisionId === r.id).length },
           {
-            title: 'Khách hàng',
-            render: (_: any, r: Appointment) => (
-              <div>
-                <div style={{ fontWeight: 600 }}>{r.customerName}</div>
-                <div style={{ fontSize: 12, color: '#888' }}>{r.customerPhone}</div>
-              </div>
-            ),
-          },
-          { title: 'Dịch vụ', dataIndex: 'serviceId', render: (id: string) => <Tag color="blue">{getService(id)?.name}</Tag> },
-          { title: 'Nhân viên', dataIndex: 'employeeId', render: (id: string) => getEmployee(id)?.name },
-          {
-            title: 'Ngày & Giờ',
-            render: (_: any, r: Appointment) => (
-              <div>
-                <div style={{ fontWeight: 600 }}>{moment(r.date).format('DD/MM/YYYY')}</div>
-                <div style={{ fontSize: 12, color: '#888' }}>{r.startTime} - {r.endTime}</div>
-              </div>
-            ),
-            sorter: (a: Appointment, b: Appointment) => (a.date + a.startTime).localeCompare(b.date + b.startTime),
+            title: 'Lượt tra cứu', dataIndex: 'lookupCount', key: 'lc', width: 130,
+            render: (v: number) => <Badge count={v} style={{ backgroundColor: '#1890ff' }} showZero />,
           },
           {
-            title: 'Trạng thái', dataIndex: 'status',
-            render: (s: AppointmentStatus) => <Badge status={STATUS_BADGE[s]} text={STATUS_CONFIG[s].label} />,
-            filters: (Object.keys(STATUS_CONFIG) as AppointmentStatus[]).map(k => ({ text: STATUS_CONFIG[k].label, value: k })),
-            onFilter: (val: any, r: Appointment) => r.status === val,
-          },
-          {
-            title: 'Thao tác',
-            render: (_: any, r: Appointment) => (
-              <Space wrap>
-                <Button size="small" onClick={() => setAptDetailDrawer(r)}>Chi tiết</Button>
-                {r.status === 'pending' && (
-                  <>
-                    <Button size="small" type="primary" icon={<CheckOutlined />} onClick={() => updateStatus(r.id, 'confirmed')}>Duyệt</Button>
-                    <Button size="small" danger icon={<CloseOutlined />} onClick={() => updateStatus(r.id, 'cancelled')}>Hủy</Button>
-                  </>
-                )}
-                {r.status === 'confirmed' && (
-                  <Button size="small" style={{ background: '#52c41a', color: '#fff', border: 'none' }} onClick={() => updateStatus(r.id, 'completed')}>Hoàn thành</Button>
-                )}
-                {r.status === 'completed' && !r.reviewId && (
-                  <Button size="small" icon={<StarOutlined />} onClick={() => { setReviewModal(r); reviewForm.resetFields(); }}>Đánh giá</Button>
-                )}
-                {r.status !== 'completed' && r.status !== 'cancelled' && (
-                  <Button size="small" icon={<EditOutlined />} onClick={() => openAptModal(r)} />
-                )}
+            title: 'Thao tác', key: 'action', width: 140,
+            render: (_: any, r: GraduationDecision) => (
+              <Space>
+                <Button size="small" onClick={() => openEditDecision(r)}>Sửa</Button>
+                <Popconfirm title="Xác nhận xóa quyết định?" onConfirm={() => deleteDecision(r.id)}>
+                  <Button size="small" danger>Xóa</Button>
+                </Popconfirm>
               </Space>
             ),
           },
         ]}
       />
-
-      <Drawer title="📋 Chi tiết lịch hẹn" visible={!!aptDetailDrawer} onClose={() => setAptDetailDrawer(null)} width={450}>
-        {aptDetailDrawer && (() => {
-          const emp = getEmployee(aptDetailDrawer.employeeId);
-          const svc = getService(aptDetailDrawer.serviceId);
-          const rv  = aptDetailDrawer.reviewId ? getReview(aptDetailDrawer.reviewId) : null;
-          return (
-            <>
-              <Descriptions bordered column={1} size="small">
-                <Descriptions.Item label="Khách hàng">{aptDetailDrawer.customerName}</Descriptions.Item>
-                <Descriptions.Item label="SĐT">{aptDetailDrawer.customerPhone}</Descriptions.Item>
-                <Descriptions.Item label="Dịch vụ"><Tag color="blue">{svc?.name}</Tag></Descriptions.Item>
-                <Descriptions.Item label="Giá"><Text type="success" strong>{svc?.price.toLocaleString('vi-VN')}đ</Text></Descriptions.Item>
-                <Descriptions.Item label="Nhân viên">{emp?.name}</Descriptions.Item>
-                <Descriptions.Item label="Ngày">{moment(aptDetailDrawer.date).format('dddd, DD/MM/YYYY')}</Descriptions.Item>
-                <Descriptions.Item label="Giờ">{aptDetailDrawer.startTime} → {aptDetailDrawer.endTime}</Descriptions.Item>
-                <Descriptions.Item label="Trạng thái">
-                  <Tag color={STATUS_CONFIG[aptDetailDrawer.status].color}>{STATUS_CONFIG[aptDetailDrawer.status].label}</Tag>
-                </Descriptions.Item>
-                {aptDetailDrawer.note && <Descriptions.Item label="Ghi chú">{aptDetailDrawer.note}</Descriptions.Item>}
-              </Descriptions>
-              {rv && (
-                <Card title="⭐ Đánh giá" style={{ marginTop: 16 }} size="small">
-                  <Rate disabled value={rv.rating} />
-                  <div style={{ marginTop: 8 }}>{rv.comment}</div>
-                  {rv.reply && <Alert message={rv.reply} type="info" style={{ marginTop: 8 }} />}
-                </Card>
-              )}
-            </>
-          );
-        })()}
-      </Drawer>
     </div>
   );
 
-  const renderReviews = () => (
+  const renderFields = () => (
     <div>
-      <Title level={4} style={{ marginBottom: 20 }}>⭐ Đánh giá & Phản hồi</Title>
-      <Row gutter={[16, 16]}>
-        {employees.map(emp => {
-          const empRevs = reviews.filter(r => r.employeeId === emp.id);
-          const avg     = empRevs.length ? empRevs.reduce((s, r) => s + r.rating, 0) / empRevs.length : 0;
-          const dist    = [5, 4, 3, 2, 1].map(star => ({ star, count: empRevs.filter(r => r.rating === star).length }));
-          return (
-            <Col xs={24} key={emp.id}>
-              <Card
-                bordered={false}
-                title={
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Avatar style={{ background: '#1890ff' }}>{emp.avatar}</Avatar>
-                    <div>
-                      <Text strong>{emp.name}</Text>
-                      <div>
-                        <Rate disabled value={avg} allowHalf style={{ fontSize: 16 }} />
-                        <Text type="secondary" style={{ marginLeft: 8 }}>({avg.toFixed(1)}) — {empRevs.length} đánh giá</Text>
-                      </div>
-                    </div>
-                  </div>
-                }
-              >
-                <Row gutter={[16, 8]}>
-                  <Col xs={24} md={8}>
-                    {dist.map(d => (
-                      <div key={d.star} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                        <Text style={{ width: 14 }}>{d.star}</Text>
-                        <StarOutlined style={{ color: '#faad14', fontSize: 12 }} />
-                        <Progress percent={empRevs.length ? Math.round((d.count / empRevs.length) * 100) : 0}
-                          size="small" showInfo={false} style={{ flex: 1, marginBottom: 0 }} />
-                        <Text type="secondary" style={{ width: 20, fontSize: 12 }}>{d.count}</Text>
-                      </div>
-                    ))}
-                  </Col>
-                  <Col xs={24} md={16}>
-                    {empRevs.length === 0 && <Empty description="Chưa có đánh giá" />}
-                    {empRevs.map(rv => (
-                      <div key={rv.id} style={{ padding: '10px 0', borderBottom: '1px solid #f0f0f0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <Space>
-                            <Text strong>{rv.customerName}</Text>
-                            <Rate disabled value={rv.rating} style={{ fontSize: 12 }} />
-                            <Tag color="blue" style={{ fontSize: 11 }}>{getService(rv.serviceId)?.name}</Tag>
-                          </Space>
-                          <Text type="secondary" style={{ fontSize: 11 }}>{moment(rv.createdAt).format('DD/MM/YYYY')}</Text>
-                        </div>
-                        <div style={{ color: '#555', margin: '6px 0' }}>{rv.comment}</div>
-                        {rv.reply
-                          ? <Alert message={<><MessageOutlined style={{ marginRight: 6 }} /><Text italic>{rv.reply}</Text></>} type="info" style={{ marginTop: 6 }} />
-                          : <Button size="small" icon={<MessageOutlined />} onClick={() => { setReplyModal(rv); replyForm.resetFields(); }}>Phản hồi</Button>
-                        }
-                      </div>
-                    ))}
-                  </Col>
-                </Row>
-              </Card>
-            </Col>
-          );
-        })}
-      </Row>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Title level={4} style={{ margin: 0 }}>Cấu hình biểu mẫu phụ lục văn bằng</Title>
+        <Button type="primary" onClick={openAddField}>Thêm trường</Button>
+      </div>
+      <Alert style={{ marginBottom: 16 }} type="info" showIcon
+        message="Các trường mặc định (không thể xóa/sửa): Số vào sổ, Số hiệu văn bằng, Mã sinh viên, Họ tên, Ngày sinh" />
+      <Table
+        dataSource={customFields}
+        rowKey="id"
+        columns={[
+          { title: 'Tên trường (key)', dataIndex: 'name', key: 'name', width: 180 },
+          { title: 'Nhãn hiển thị', dataIndex: 'label', key: 'label' },
+          { title: 'Kiểu dữ liệu', dataIndex: 'type', key: 'type', width: 140, render: (t: FieldType) => fieldTypeTag(t) },
+          {
+            title: 'Thao tác', key: 'action', width: 140,
+            render: (_: any, r: CustomField) => (
+              <Space>
+                <Button size="small" onClick={() => openEditField(r)}>Sửa</Button>
+                <Popconfirm title="Xác nhận xóa trường thông tin?" onConfirm={() => deleteField(r.id)}>
+                  <Button size="small" danger>Xóa</Button>
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 
-  const renderStats = () => {
-    const byService = services.map(svc => {
-      const apts = appointments.filter(a => a.serviceId === svc.id && a.status === 'completed');
-      return { ...svc, count: apts.length, revenue: apts.length * svc.price };
-    }).sort((a, b) => b.revenue - a.revenue);
-
-    const byEmployee = employees.map(emp => {
-      const apts    = appointments.filter(a => a.employeeId === emp.id && a.status === 'completed');
-      const revenue = apts.reduce((s, a) => s + (getService(a.serviceId)?.price || 0), 0);
-      return { ...emp, count: apts.length, revenue };
-    }).sort((a, b) => b.revenue - a.revenue);
-
-    const byStatus = (Object.keys(STATUS_CONFIG) as AppointmentStatus[]).map(k => ({
-      key: k, label: STATUS_CONFIG[k].label, count: appointments.filter(a => a.status === k).length,
-    }));
-
-    const borderColors: Record<string, string> = {
-      pending: '#fa8c16', confirmed: '#1890ff', completed: '#52c41a', cancelled: '#ff4d4f',
-    };
-
-    const last7 = Array.from({ length: 7 }).map((_, i) => {
-      const d   = moment().subtract(6 - i, 'day');
-      const str = d.format('YYYY-MM-DD');
-      return {
-        date:    d.format('DD/MM'),
-        count:   appointments.filter(a => a.date === str).length,
-        revenue: appointments.filter(a => a.date === str && a.status === 'completed').reduce((s, a) => s + (getService(a.serviceId)?.price || 0), 0),
-      };
-    });
-
-    const maxRev    = Math.max(...byService.map(s => s.revenue),  1);
-    const maxEmpRev = Math.max(...byEmployee.map(e => e.revenue), 1);
-
-    return (
-      <div>
-        <Title level={4} style={{ marginBottom: 24 }}>📈 Thống kê & Báo cáo</Title>
-        <Row gutter={[16, 16]}>
-          <Col xs={24} lg={12}>
-            <Card title="🗓 Lịch hẹn 7 ngày gần đây" bordered={false}>
-              {last7.map((d, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                  <Text style={{ width: 50, fontSize: 12 }}>{d.date}</Text>
-                  <Progress percent={d.count ? Math.min(100, d.count * 10) : 0} format={() => `${d.count} lịch`}
-                    strokeColor="#1890ff" style={{ flex: 1, marginBottom: 0 }} />
-                  <Text type="success" style={{ width: 110, fontSize: 12, textAlign: 'right' }}>
-                    {d.revenue.toLocaleString('vi-VN')}đ
-                  </Text>
-                </div>
-              ))}
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card title="📊 Phân bổ theo trạng thái" bordered={false}>
-              <Row gutter={[12, 12]}>
-                {byStatus.map(s => (
-                  <Col span={12} key={s.key}>
-                    <Card size="small" style={{ borderLeft: `4px solid ${borderColors[s.key]}` }}>
-                      <Statistic title={s.label} value={s.count} valueStyle={{ fontSize: 24 }} />
-                    </Card>
-                  </Col>
-                ))}
-              </Row>
-            </Card>
-          </Col>
-        </Row>
-        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-          <Col xs={24} lg={12}>
-            <Card title="💰 Doanh thu theo dịch vụ" bordered={false}>
-              {byService.map((svc, i) => (
-                <div key={svc.id} style={{ marginBottom: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <Space>
-                      <Tag color="blue">{svc.name}</Tag>
-                      <Text type="secondary" style={{ fontSize: 12 }}>{svc.count} lịch hẹn</Text>
-                    </Space>
-                    <Text strong type="success">{svc.revenue.toLocaleString('vi-VN')}đ</Text>
-                  </div>
-                  <Progress percent={Math.round((svc.revenue / maxRev) * 100)} showInfo={false} strokeColor={STRIPE_COLORS[i % STRIPE_COLORS.length]} />
-                </div>
-              ))}
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card title="👤 Doanh thu theo nhân viên" bordered={false}>
-              {byEmployee.map((emp, i) => (
-                <div key={emp.id} style={{ marginBottom: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <Space>
-                      <Avatar size="small" style={{ background: '#1890ff' }}>{emp.avatar}</Avatar>
-                      <Text strong>{emp.name}</Text>
-                      <Text type="secondary" style={{ fontSize: 12 }}>{emp.count} lịch hẹn</Text>
-                    </Space>
-                    <Text strong type="success">{emp.revenue.toLocaleString('vi-VN')}đ</Text>
-                  </div>
-                  <Progress percent={Math.round((emp.revenue / maxEmpRev) * 100)} showInfo={false} strokeColor={STRIPE_COLORS[i % 3]} />
-                </div>
-              ))}
-            </Card>
-          </Col>
-        </Row>
-        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-          <Col xs={24}>
-            <Card title="📋 Tổng kết" bordered={false}>
-              <Row gutter={[16, 16]}>
-                <Col xs={12} md={6}><Statistic title="Tổng lịch hẹn" value={appointments.length} prefix={<CalendarOutlined />} /></Col>
-                <Col xs={12} md={6}><Statistic title="Hoàn thành" value={appointments.filter(a => a.status === 'completed').length} prefix={<CheckOutlined />} valueStyle={{ color: '#52c41a' }} /></Col>
-                <Col xs={12} md={6}>
-                  <Statistic title="Tổng doanh thu" value={stats.totalRevenue}
-                    formatter={(v: any) => Number(v).toLocaleString('vi-VN')} suffix="đ"
-                    prefix={<DollarOutlined />} valueStyle={{ color: '#1890ff' }} />
-                </Col>
-                <Col xs={12} md={6}>
-                  <Statistic title="Đánh giá TB"
-                    value={(reviews.reduce((s, r) => s + r.rating, 0) / (reviews.length || 1)).toFixed(1)}
-                    prefix={<StarOutlined />} suffix="/5" valueStyle={{ color: '#faad14' }} />
-                </Col>
-              </Row>
-            </Card>
-          </Col>
-        </Row>
+  const renderDiplomas = () => (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Title level={4} style={{ margin: 0 }}>Quản lý thông tin văn bằng</Title>
+        <Button type="primary" onClick={openAddDiploma}>Thêm văn bằng</Button>
       </div>
+      <Table
+        dataSource={diplomas}
+        rowKey="id"
+        scroll={{ x: 900 }}
+        columns={[
+          { title: 'Số vào sổ', dataIndex: 'serialNumber', key: 'sn', width: 100, render: (v: number) => <Tag color="blue">{v}</Tag> },
+          { title: 'Số hiệu VB', dataIndex: 'diplomaId', key: 'did', width: 140 },
+          { title: 'MSV', dataIndex: 'studentId', key: 'sid', width: 120 },
+          { title: 'Họ tên', dataIndex: 'fullName', key: 'fn' },
+          { title: 'Ngày sinh', dataIndex: 'birthDate', key: 'bd', width: 120, render: (v: string) => moment(v).format('DD/MM/YYYY') },
+          { title: 'Quyết định', dataIndex: 'decisionId', key: 'dec', render: (id: string) => getDecisionNum(id) },
+          { title: 'Năm', dataIndex: 'bookId', key: 'book', width: 80, render: (id: string) => books.find(b => b.id === id)?.year ?? id },
+          {
+            title: 'Xếp loại', key: 'rank', width: 130,
+            render: (_: any, r: DiplomaRecord) => {
+              const rank = r.customFields['rank'] as string;
+              return rank ? <Tag color={rankColor(rank)}>{rank}</Tag> : '-';
+            },
+          },
+          {
+            title: 'Thao tác', key: 'action', width: 180, fixed: 'right',
+            render: (_: any, r: DiplomaRecord) => (
+              <Space>
+                <Button size="small" onClick={() => viewDiploma(r)}>Xem</Button>
+                <Button size="small" onClick={() => openEditDiploma(r)}>Sửa</Button>
+                <Popconfirm title="Xác nhận xóa văn bằng?" onConfirm={() => deleteDiploma(r.id)}>
+                  <Button size="small" danger>Xóa</Button>
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]}
+      />
+    </div>
+  );
+
+  const renderLookup = () => (
+    <div>
+      <Title level={4} style={{ marginBottom: 4 }}>Tra cứu văn bằng</Title>
+      <Text type="secondary">Nhập ít nhất 2 trong các tham số bên dưới để tìm kiếm</Text>
+      <Card style={{ marginTop: 16, borderRadius: 8 }}>
+        <Form form={lookupForm} layout="inline" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <Form.Item name="diplomaId" label="Số hiệu VB">
+            <Input placeholder="VB-2026-001" style={{ width: 160 }} allowClear />
+          </Form.Item>
+          <Form.Item name="serialNumber" label="Số vào sổ">
+            <InputNumber placeholder="1" style={{ width: 100 }} min={1} />
+          </Form.Item>
+          <Form.Item name="studentId" label="MSV">
+            <Input placeholder="SV2020001" style={{ width: 140 }} allowClear />
+          </Form.Item>
+          <Form.Item name="fullName" label="Họ tên">
+            <Input placeholder="Nguyễn Văn A" style={{ width: 160 }} allowClear />
+          </Form.Item>
+          <Form.Item name="birthDate" label="Ngày sinh">
+            <DatePicker format="DD/MM/YYYY" style={{ width: 150 }} />
+          </Form.Item>
+          <Form.Item>
+            <Space>
+              <Button type="primary" onClick={handleLookup}>Tìm kiếm</Button>
+              <Button onClick={resetLookup}>Làm mới</Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Card>
+
+      {hasSearched && (
+        <div style={{ marginTop: 24 }}>
+          {lookupResults.length === 0 ? (
+            <Result status="404" title="Không tìm thấy" subTitle="Không có văn bằng nào khớp với các tham số đã nhập." />
+          ) : (
+            <>
+              <Text strong>Tìm thấy {lookupResults.length} kết quả:</Text>
+              {lookupResults.map(r => {
+                const dec = decisions.find(d => d.id === r.decisionId);
+                const book = books.find(b => b.id === r.bookId);
+                return (
+                  <Card key={r.id} style={{ marginTop: 12, borderRadius: 8 }} size="small">
+                    <Descriptions
+                      title={<span style={{ fontWeight: 600 }}>{r.fullName}</span>}
+                      bordered size="small" column={2}
+                    >
+                      <Descriptions.Item label="Số hiệu VB"><Tag color="blue">{r.diplomaId}</Tag></Descriptions.Item>
+                      <Descriptions.Item label="Số vào sổ">{r.serialNumber}</Descriptions.Item>
+                      <Descriptions.Item label="MSV">{r.studentId}</Descriptions.Item>
+                      <Descriptions.Item label="Ngày sinh">{moment(r.birthDate).format('DD/MM/YYYY')}</Descriptions.Item>
+                      <Descriptions.Item label="Sổ văn bằng">{book?.name ?? '-'}</Descriptions.Item>
+                      <Descriptions.Item label="Ngày ban hành QĐ">{dec ? moment(dec.issueDate).format('DD/MM/YYYY') : '-'}</Descriptions.Item>
+                      <Descriptions.Item label="Số QĐ tốt nghiệp" span={2}>
+                        {dec ? <Tag color="green">{dec.decisionNumber}</Tag> : '-'}{dec ? ` — ${dec.summary}` : ''}
+                      </Descriptions.Item>
+                      {customFields.map(cf => (
+                        <Descriptions.Item key={cf.id} label={cf.label}>
+                          {cf.type === 'Date' && r.customFields[cf.name]
+                            ? moment(r.customFields[cf.name]).format('DD/MM/YYYY')
+                            : r.customFields[cf.name] ?? '-'}
+                        </Descriptions.Item>
+                      ))}
+                    </Descriptions>
+                  </Card>
+                );
+              })}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderViewDiploma = () => {
+    if (!viewingDiploma) return null;
+    const dec = decisions.find(d => d.id === viewingDiploma.decisionId);
+    const book = books.find(b => b.id === viewingDiploma.bookId);
+    return (
+      <Descriptions bordered size="small" column={2}>
+        <Descriptions.Item label="Số hiệu VB"><Tag color="blue">{viewingDiploma.diplomaId}</Tag></Descriptions.Item>
+        <Descriptions.Item label="Số vào sổ">{viewingDiploma.serialNumber}</Descriptions.Item>
+        <Descriptions.Item label="MSV">{viewingDiploma.studentId}</Descriptions.Item>
+        <Descriptions.Item label="Họ tên"><strong>{viewingDiploma.fullName}</strong></Descriptions.Item>
+        <Descriptions.Item label="Ngày sinh">{moment(viewingDiploma.birthDate).format('DD/MM/YYYY')}</Descriptions.Item>
+        <Descriptions.Item label="Sổ văn bằng">{book?.name}</Descriptions.Item>
+        <Descriptions.Item label="Số QĐ">{dec?.decisionNumber}</Descriptions.Item>
+        <Descriptions.Item label="Ngày ban hành">{dec ? moment(dec.issueDate).format('DD/MM/YYYY') : '-'}</Descriptions.Item>
+        <Descriptions.Item label="Trích yếu QĐ" span={2}>{dec?.summary}</Descriptions.Item>
+        {customFields.map(cf => (
+          <Descriptions.Item key={cf.id} label={cf.label}>
+            {cf.type === 'Date' && viewingDiploma.customFields[cf.name]
+              ? moment(viewingDiploma.customFields[cf.name]).format('DD/MM/YYYY')
+              : viewingDiploma.customFields[cf.name] ?? '-'}
+          </Descriptions.Item>
+        ))}
+      </Descriptions>
     );
   };
 
-  const menuItems = [
-    { key: 'dashboard',    icon: <BarChartOutlined />, label: 'Tổng quan' },
-    { key: 'appointments', icon: <CalendarOutlined />, label: 'Lịch hẹn' },
-    { key: 'employees',    icon: <TeamOutlined />,     label: 'Nhân viên' },
-    { key: 'services',     icon: <ShopOutlined />,     label: 'Dịch vụ' },
-    { key: 'reviews',      icon: <StarOutlined />,     label: 'Đánh giá' },
-    { key: 'stats',        icon: <FileTextOutlined />, label: 'Thống kê' },
-  ];
-
   const renderContent = () => {
-    switch (activeMenu) {
-      case 'dashboard':    return renderDashboard();
-      case 'appointments': return renderAppointments();
-      case 'employees':    return renderEmployees();
-      case 'services':     return renderServices();
-      case 'reviews':      return renderReviews();
-      case 'stats':        return renderStats();
-      default:             return renderDashboard();
+    switch (safeMenu) {
+      case 'dashboard': return renderDashboard();
+      case 'books': return renderBooks();
+      case 'decisions': return renderDecisions();
+      case 'fields': return renderFields();
+      case 'diplomas': return renderDiplomas();
+      case 'lookup': return renderLookup();
+      default: return null;
     }
   };
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Header style={{ background: '#001529', padding: '0', display: 'flex', alignItems: 'center', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>
-        <div style={{ width: 180, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 18, fontWeight: 700, borderRight: '1px solid rgba(255,255,255,0.1)', height: '100%', flexShrink: 0 }}>
-            HD SALON
+      <Header style={{ display: 'flex', alignItems: 'center', padding: '0 24px', background: '#001529' }}>
+        <div style={{ color: '#fff', fontWeight: 700, fontSize: 16, marginRight: 40, whiteSpace: 'nowrap' }}>
+          Quản lý Văn bằng
         </div>
-
         <Menu
           theme="dark"
           mode="horizontal"
-          selectedKeys={[activeMenu]}
-          style={{ background: '#001529', flex: 1, borderBottom: 'none', lineHeight: '64px' }}
-          onClick={({ key }) => setActiveMenu(key as string)}
-        >
-          {menuItems.map(item => (
-            <Menu.Item key={item.key} icon={item.icon}>{item.label}</Menu.Item>
-          ))}
-        </Menu>
-
-        <Space style={{ paddingRight: 24, flexShrink: 0 }}>
-          <Badge count={stats.pendingCount} showZero={false}>
-            <Button icon={<ClockCircleOutlined />} onClick={() => setActiveMenu('appointments')}
-              style={{ background: 'transparent', borderColor: 'rgba(255,255,255,0.3)', color: '#fff' }}>
-              Chờ duyệt
-            </Button>
-          </Badge>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openAptModal()}>
-            Đặt lịch nhanh
-          </Button>
-        </Space>
+          selectedKeys={[safeMenu]}
+          onClick={({ key }) => setActiveMenu(key)}
+          style={{ flex: 1, minWidth: 0 }}
+          items={menuItems}
+        />
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12, whiteSpace: 'nowrap' }}>
+          <Tag color={isAdmin ? 'gold' : 'blue'}>{isAdmin ? 'Quản trị viên' : 'Người dùng'}</Tag>
+          <Text style={{ color: '#fff' }}>{displayName}</Text>
+          <Button size="small" onClick={handleLogout}>Đăng xuất</Button>
+        </div>
       </Header>
 
-      <Layout>
-        <Content style={{ margin: 24, padding: 24, background: '#f0f2f5', borderRadius: 8, minHeight: 'calc(100vh - 112px)' }}>
-          {renderContent()}
-        </Content>
-      </Layout>
+      <Content style={{ margin: 24, padding: 24, background: '#fff', borderRadius: 8, minHeight: 'calc(100vh - 88px)' }}>
+        {renderContent()}
+      </Content>
 
-      <Modal title={editEmployee ? 'Sửa nhân viên' : 'Thêm nhân viên'}
-        visible={empModal} onCancel={() => setEmpModal(false)} onOk={() => empForm.submit()}
-        okText="Lưu" cancelText="Hủy" width={600} destroyOnClose>
-        <Form form={empForm} layout="vertical" onFinish={saveEmployee}>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="name" label="Họ tên" rules={[{ required: true, message: 'Nhập họ tên' }]}><Input /></Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="phone" label="Số điện thoại" rules={[{ required: true, message: 'Nhập SĐT' }]}><Input /></Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="email" label="Email"><Input /></Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="specialization" label="Chuyên môn" rules={[{ required: true, message: 'Nhập chuyên môn' }]}><Input /></Form.Item>
-            </Col>
-          </Row>
-          <Form.Item name="maxClientsPerDay" label="Số khách tối đa/ngày" rules={[{ required: true }]}>
-            <InputNumber min={1} max={50} style={{ width: '100%' }} />
+      <Modal title={editingBook ? 'Sửa sổ văn bằng' : 'Thêm sổ văn bằng'} visible={bookModal} onOk={saveBook} onCancel={() => setBookModal(false)} okText="Lưu" cancelText="Hủy">
+        <Form form={bookForm} layout="vertical">
+          <Form.Item name="year" label="Năm" rules={[{ required: true, message: 'Nhập năm' }]}
+            extra={!editingBook ? 'Sổ mới sẽ reset số vào sổ về 1 khi thêm văn bằng đầu tiên' : undefined}>
+            <InputNumber style={{ width: '100%' }} min={2000} max={2100} placeholder="2026" disabled={!!editingBook} />
           </Form.Item>
-          <Form.Item name="serviceIds" label="Dịch vụ phục vụ" rules={[{ required: true, message: 'Chọn ít nhất 1 dịch vụ' }]}>
-            <Select mode="multiple" placeholder="Chọn dịch vụ">
-              {services.map(s => <Option key={s.id} value={s.id}>{s.name}</Option>)}
-            </Select>
+          <Form.Item name="name" label="Tên sổ" rules={[{ required: true, message: 'Nhập tên sổ' }]}>
+            <Input placeholder="Sổ văn bằng năm 2026" />
           </Form.Item>
-          <Form.Item name="days" label="Ngày làm việc">
-            <Select mode="multiple" placeholder="Chọn ngày làm việc">
-              {DAY_NAMES.map((d, i) => <Option key={i} value={String(i)}>{d}</Option>)}
-            </Select>
-          </Form.Item>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="workStart" label="Giờ bắt đầu"><TimePicker format="HH:mm" style={{ width: '100%' }} /></Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="workEnd" label="Giờ kết thúc"><TimePicker format="HH:mm" style={{ width: '100%' }} /></Form.Item>
-            </Col>
-          </Row>
         </Form>
       </Modal>
 
-      {/* ===== SERVICE MODAL ===== */}
-      <Modal title={editService ? '✏️ Sửa dịch vụ' : '➕ Thêm dịch vụ'}
-        visible={svcModal} onCancel={() => setSvcModal(false)} onOk={() => svcForm.submit()}
-        okText="Lưu" cancelText="Hủy" destroyOnClose>
-        <Form form={svcForm} layout="vertical" onFinish={saveService}>
-          <Form.Item name="name" label="Tên dịch vụ" rules={[{ required: true, message: 'Nhập tên dịch vụ' }]}><Input /></Form.Item>
+      <Modal title={editingDecision ? 'Sửa quyết định' : 'Thêm quyết định tốt nghiệp'} visible={decisionModal} onOk={saveDecision} onCancel={() => setDecisionModal(false)} okText="Lưu" cancelText="Hủy" width={560}>
+        <Form form={decisionForm} layout="vertical">
+          <Form.Item name="decisionNumber" label="Số quyết định" rules={[{ required: true, message: 'Nhập số QĐ' }]}>
+            <Input placeholder="15/QĐ-HVCNBCVT" />
+          </Form.Item>
+          <Form.Item name="issueDate" label="Ngày ban hành" rules={[{ required: true, message: 'Chọn ngày' }]}>
+            <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+          </Form.Item>
+          <Form.Item name="summary" label="Trích yếu" rules={[{ required: true, message: 'Nhập trích yếu' }]}>
+            <Input.TextArea rows={2} placeholder="Quyết định công nhận tốt nghiệp đợt 1 năm 2026..." />
+          </Form.Item>
+          <Form.Item name="bookId" label="Sổ văn bằng" rules={[{ required: true, message: 'Chọn sổ' }]}>
+            <Select placeholder="Chọn sổ văn bằng">
+              {books.map(b => <Option key={b.id} value={b.id}>{b.name} (năm {b.year})</Option>)}
+            </Select>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* FIELD MODAL */}
+      <Modal title={editingField ? 'Sửa trường thông tin' : 'Thêm trường thông tin'} visible={fieldModal} onOk={saveField} onCancel={() => setFieldModal(false)} okText="Lưu" cancelText="Hủy">
+        <Form form={fieldForm} layout="vertical">
+          <Form.Item name="name" label="Tên trường (key)" rules={[{ required: true }, { pattern: /^[a-zA-Z][a-zA-Z0-9_]*$/, message: 'Chỉ dùng chữ/số/gạch dưới, bắt đầu bằng chữ' }]}>
+            <Input placeholder="gpa" disabled={!!editingField} />
+          </Form.Item>
+          <Form.Item name="label" label="Nhãn hiển thị" rules={[{ required: true }]}>
+            <Input placeholder="Điểm trung bình" />
+          </Form.Item>
+          <Form.Item name="type" label="Kiểu dữ liệu" rules={[{ required: true }]}>
+            <Select placeholder="Chọn kiểu dữ liệu">
+              <Option value="String">String — Văn bản</Option>
+              <Option value="Number">Number — Số</Option>
+              <Option value="Date">Date — Ngày tháng</Option>
+            </Select>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* DIPLOMA MODAL */}
+      <Modal title={editingDiploma ? 'Sửa văn bằng' : 'Thêm văn bằng tốt nghiệp'} visible={diplomaModal} onOk={saveDiploma} onCancel={() => setDiplomaModal(false)} okText="Lưu" cancelText="Hủy" width={640}>
+        <Form form={diplomaForm} layout="vertical">
+          <Divider orientation="left" plain>Thông tin mặc định</Divider>
+          {!editingDiploma && (
+            <Alert type="info" showIcon style={{ marginBottom: 12 }}
+              message="Số vào sổ sẽ tự động tăng theo sổ văn bằng của quyết định được chọn. Không thể chỉnh sửa sau khi lưu." />
+          )}
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="category" label="Danh mục" rules={[{ required: true }]}>
-                <Select>
-                  <Option value="Tóc">Tóc</Option>
-                  <Option value="Spa">Spa</Option>
-                  <Option value="Nail">Nail</Option>
-                  <Option value="Khác">Khác</Option>
+              <Form.Item name="diplomaId" label="Số hiệu văn bằng" rules={[{ required: true }]}>
+                <Input placeholder="VB-2026-001" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="studentId" label="Mã sinh viên" rules={[{ required: true }]}>
+                <Input placeholder="SV2020001" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true }]}>
+                <Input placeholder="Nguyễn Văn A" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="birthDate" label="Ngày sinh" rules={[{ required: true }]}>
+                <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item name="decisionId" label="Quyết định tốt nghiệp" rules={[{ required: true }]}
+                extra={editingDiploma ? 'Không thể thay đổi quyết định sau khi đã lưu' : undefined}>
+                <Select placeholder="Chọn quyết định tốt nghiệp" disabled={!!editingDiploma}>
+                  {decisions.map(d => {
+                    const book = books.find(b => b.id === d.bookId);
+                    return <Option key={d.id} value={d.id}>{d.decisionNumber} — {d.summary} ({book?.year})</Option>;
+                  })}
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={12}>
-              <Form.Item name="price" label="Giá (VNĐ)" rules={[{ required: true }]}>
-                <InputNumber min={0} step={10000} style={{ width: '100%' }}
-                  formatter={(v: any) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                  parser={(v: any) => v!.replace(/,/g, '')} />
-              </Form.Item>
-            </Col>
           </Row>
-          <Form.Item name="duration" label="Thời gian thực hiện (phút)" rules={[{ required: true }]}>
-            <InputNumber min={5} max={480} step={5} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="description" label="Mô tả"><Input.TextArea rows={2} /></Form.Item>
-          <Form.Item name="active" label="Trạng thái" initialValue={true}>
-            <Select>
-              <Option value={true}>Hoạt động</Option>
-              <Option value={false}>Dừng hoạt động</Option>
-            </Select>
-          </Form.Item>
+          {customFields.length > 0 && (
+            <>
+              <Divider orientation="left" plain>Thông tin mở rộng (từ cấu hình biểu mẫu)</Divider>
+              <Row gutter={16}>
+                {customFields.map(cf => (
+                  <Col span={12} key={cf.id}>
+                    <Form.Item name={`cf_${cf.name}`} label={<span>{cf.label} {fieldTypeTag(cf.type)}</span>}>
+                      {renderCustomFieldInput(cf)}
+                    </Form.Item>
+                  </Col>
+                ))}
+              </Row>
+            </>
+          )}
         </Form>
       </Modal>
 
-      <Modal title={editAppointment ? 'Sửa lịch hẹn' : 'Đặt lịch hẹn mới'}
-        visible={aptModal} onCancel={() => setAptModal(false)} onOk={() => aptForm.submit()}
-        okText="Xác nhận" cancelText="Hủy" width={560} destroyOnClose>
-        <Form form={aptForm} layout="vertical" onFinish={saveAppointment}>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="customerName" label="Tên khách hàng" rules={[{ required: true, message: 'Nhập tên khách' }]}>
-                <Input prefix={<UserOutlined />} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="customerPhone" label="Số điện thoại" rules={[{ required: true, message: 'Nhập SĐT' }]}><Input /></Form.Item>
-            </Col>
-          </Row>
-          <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn dịch vụ' }]}>
-            <Select placeholder="Chọn dịch vụ">
-              {services.filter(s => s.active).map(s => (
-                <Option key={s.id} value={s.id}>{s.name} — {s.price.toLocaleString('vi-VN')}đ ({s.duration} phút)</Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="employeeId" label="Nhân viên phục vụ" rules={[{ required: true, message: 'Chọn nhân viên' }]}>
-            <Select placeholder="Chọn nhân viên">
-              {employees.filter(e => e.active).map(e => (
-                <Option key={e.id} value={e.id}>{e.name} — {e.specialization} (max {e.maxClientsPerDay}/ngày)</Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="date" label="Ngày hẹn" rules={[{ required: true, message: 'Chọn ngày' }]}>
-                <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY"
-                  disabledDate={(d: Moment) => d && d.isBefore(moment().startOf('day'))} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="startTime" label="Giờ bắt đầu" rules={[{ required: true, message: 'Chọn giờ' }]}>
-                <TimePicker format="HH:mm" minuteStep={15} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Form.Item name="note" label="Ghi chú">
-            <Input.TextArea rows={2} placeholder="Ghi chú thêm..." />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal title="Đánh giá dịch vụ" visible={!!reviewModal}
-        onCancel={() => setReviewModal(null)} onOk={() => reviewForm.submit()}
-        okText="Gửi đánh giá" cancelText="Hủy" destroyOnClose>
-        {reviewModal && (
-          <div style={{ marginBottom: 16 }}>
-            <Tag color="blue">{getService(reviewModal.serviceId)?.name}</Tag>
-            <Tag>NV: {getEmployee(reviewModal.employeeId)?.name}</Tag>
-          </div>
-        )}
-        <Form form={reviewForm} layout="vertical" onFinish={saveReview}>
-          <Form.Item name="rating" label="Đánh giá" rules={[{ required: true, message: 'Vui lòng chọn số sao' }]}>
-            <Rate />
-          </Form.Item>
-          <Form.Item name="comment" label="Nhận xét" rules={[{ required: true, message: 'Vui lòng nhập nhận xét' }]}>
-            <Input.TextArea rows={3} placeholder="Chia sẻ trải nghiệm của bạn..." />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      {/* ===== REPLY MODAL ===== */}
-      <Modal title="💬 Phản hồi đánh giá" visible={!!replyModal}
-        onCancel={() => setReplyModal(null)} onOk={() => replyForm.submit()}
-        okText="Gửi phản hồi" cancelText="Hủy" destroyOnClose>
-        {replyModal && (
-          <Alert
-            message={<><Text strong>{replyModal.customerName}</Text> ({replyModal.rating}⭐): {replyModal.comment}</>}
-            style={{ marginBottom: 16 }}
-          />
-        )}
-        <Form form={replyForm} layout="vertical" onFinish={saveReply}>
-          <Form.Item name="reply" label="Phản hồi của bạn" rules={[{ required: true, message: 'Nhập nội dung phản hồi' }]}>
-            <Input.TextArea rows={3} placeholder="Nhập phản hồi..." />
-          </Form.Item>
-        </Form>
+      <Modal title="Chi tiết văn bằng" visible={viewDiplomaModal} onCancel={() => setViewDiplomaModal(false)} footer={<Button onClick={() => setViewDiplomaModal(false)}>Đóng</Button>} width={700}>
+        {renderViewDiploma()}
       </Modal>
     </Layout>
   );
 };
 
-export default AppointmentApp;
+export default App;
