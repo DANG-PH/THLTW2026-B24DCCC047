@@ -31,10 +31,17 @@
 		hideInMenu: true,
 	},
 	{
-		path: '/BT1',
-		name: 'BT1',
+		path: '/TH06/user',
+		name: 'user',
 		icon: 'OrderedListOutlined',
-		component: './BT1',
+		component: './TH06/user',
+	},
+
+	{
+		path: '/TH06/admin',
+		name: 'admin',
+		icon: 'OrderedListOutlined',
+		component: './TH06/admin',
 	},
 	
 	// DANH MUC HE THONG
