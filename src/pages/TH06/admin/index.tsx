@@ -24,10 +24,10 @@ const { TextArea } = Input;
 const COLORS = ['#1a237e', '#1565c0', '#0288d1', '#00838f', '#2e7d32', '#f57f17', '#e65100', '#c62828'];
 
 const initialDestinations = [
-  { id: 1, name: 'Đà Lạt', location: 'Lâm Đồng', type: 'mountain', rating: 4.8, price: 2500000, image: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=100', description: 'Thành phố ngàn hoa với khí hậu mát mẻ quanh năm', duration: 3, food: 300000, hotel: 800000, transport: 400000, status: true },
+  { id: 1, name: 'Đà Lạt', location: 'Lâm Đồng', type: 'mountain', rating: 4.8, price: 2500000, image: 'https://images.unsplash.com/photo-1509030450996-dd1a26dda07a?w=400', description: 'Thành phố ngàn hoa với khí hậu mát mẻ quanh năm', duration: 3, food: 300000, hotel: 800000, transport: 400000, status: true },
   { id: 2, name: 'Phú Quốc', location: 'Kiên Giang', type: 'beach', rating: 4.9, price: 4500000, image: 'https://images.unsplash.com/photo-1537956965359-7573183d1f57?w=100', description: 'Đảo ngọc với bãi biển trong xanh và hải sản tươi ngon', duration: 4, food: 500000, hotel: 1200000, transport: 600000, status: true },
   { id: 3, name: 'Hội An', location: 'Quảng Nam', type: 'city', rating: 4.7, price: 2000000, image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=100', description: 'Phố cổ Hội An với đèn lồng rực rỡ và ẩm thực đặc sắc', duration: 2, food: 250000, hotel: 600000, transport: 300000, status: true },
-  { id: 4, name: 'Sapa', location: 'Lào Cai', type: 'mountain', rating: 4.6, price: 3000000, image: 'https://images.unsplash.com/photo-1506461883276-594a12b5bca3?w=100', description: 'Vùng núi hùng vĩ với ruộng bậc thang và văn hóa dân tộc', duration: 3, food: 280000, hotel: 700000, transport: 500000, status: true },
+  { id: 4, name: 'Sapa', location: 'Lào Cai', type: 'mountain', rating: 4.6, price: 3000000, image: 'https://images.unsplash.com/photo-1570366583862-f91883984fde?w=400', description: 'Vùng núi hùng vĩ với ruộng bậc thang và văn hóa dân tộc', duration: 3, food: 280000, hotel: 700000, transport: 500000, status: true },
   { id: 5, name: 'Nha Trang', location: 'Khánh Hòa', type: 'beach', rating: 4.5, price: 3200000, image: 'https://images.unsplash.com/photo-1570366583862-f91883984fde?w=100', description: 'Thành phố biển nổi tiếng với các resort', duration: 3, food: 400000, hotel: 900000, transport: 350000, status: false },
 ];
 
