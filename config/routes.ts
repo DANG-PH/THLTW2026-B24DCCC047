@@ -31,10 +31,10 @@
 		hideInMenu: true,
 	},
 	{
-		path: '/ktgk',
-		name: 'KTGK-B24DCCC047',
+		path: '/TH07',
+		name: 'TH07',
 		icon: 'OrderedListOutlined',
-		component: './ktgk',
+		component: './TH07',
 	},
 	
 	// DANH MUC HE THONG
