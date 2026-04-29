@@ -31,10 +31,10 @@
 		hideInMenu: true,
 	},
 	{
-		path: '/TH07',
-		name: 'TH07',
+		path: '/TH08',
+		name: 'TH08',
 		icon: 'OrderedListOutlined',
-		component: './TH07',
+		component: './TH08',
 	},
 	
 	// DANH MUC HE THONG
